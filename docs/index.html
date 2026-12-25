@@ -142,7 +142,16 @@
     }
     .nav-btn.active { background: rgba(34,211,238,0.16); color: #67e8f9; }
     .hidden { display: none !important; }
-  </style>
+    .now-title { margin: 0; font-size: 17px; color:#f8fafc; }
+  .now-head {display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px}
+  .now-price {font-size:19px;font-weight:800;overflow-wrap:anywhere;color:#f8fafc }
+  .now-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+  .now-values strong {font-size:15px;overflow-wrap:anywhere}
+  .now-meta {font-size:13px;line-height:1.45;color:#abbbc9;margin:6px 0 0}
+  .now-data {margin-top:9px}
+  #tfTabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible}
+  #tfTabs .tf-tab {min-width:0;padding:8px 1px;white-space:nowrap;font-size:12px;text-align:center}
+</style>
 </head>
 <body>
   <header>
@@ -203,6 +212,11 @@
         </div>
       </div>
 
+      <section class="panel" id="nowPanel" aria-label="当下价格策略">
+        <div class="now-head"><h2 class="now-title">当下价格策略</h2><span class="lev-badge tabnum" id="nowLeverage">10x</span></div>
+        <div id="nowResult" aria-live="polite"><p class="now-meta">点上方「一键生成策略」，用当次欧易报价计算方向、止损与止盈。</p></div>
+        <p class="now-meta">仅供看盘参考。手机浏览器直接取公开行情，不下单。</p>
+      </section>
       <div class="sig-list" id="sigList">
         <div class="panel" style="text-align:center;color:var(--muted);">正在从欧易拉取最新实时 K 线并计算 6 周期策略...</div>
       </div>
@@ -252,6 +266,9 @@
     <button class="nav-btn" id="navKline" onclick="switchTab('kline')">📈 实时K线 / 仪表</button>
   </nav>
 
+<!-- Embedded allowlisted pure strategy/indicator and risk code from the same project; no tournament or Node runtime. -->
+<script>var MobileNowPrice=(()=>{var B=Object.defineProperty;var X=Object.getOwnPropertyDescriptor;var J=Object.getOwnPropertyNames;var ee=Object.prototype.hasOwnProperty;var te=(r,t)=>{for(var o in t)B(r,o,{get:t[o],enumerable:!0})},oe=(r,t,o,e)=>{if(t&&typeof t=="object"||typeof t=="function")for(let s of J(t))!ee.call(r,s)&&s!==o&&B(r,s,{get:()=>t[s],enumerable:!(e=X(t,s))||e.enumerable});return r};var ne=r=>oe(B({},"__esModule",{value:!0}),r);var we={};te(we,{estimateLiquidationPrice:()=>$,freshCandle:()=>U,freshQuote:()=>K,getLeverageProfile:()=>Q,snapshot:()=>pe});function x(r,t){let o=new Array(r.length).fill(NaN);if(t<=0)return o;let e=0;for(let s=0;s<r.length;s++)e+=r[s],s>=t&&(e-=r[s-t]),s>=t-1&&(o[s]=e/t);return o}function p(r,t){let o=new Array(r.length).fill(NaN);if(r.length===0||t<=0)return o;let e=2/(t+1),s=r[0];o[0]=s;for(let n=1;n<r.length;n++)s=r[n]*e+s*(1-e),o[n]=s;return o}function Z(r,t=14){let o=new Array(r.length).fill(50);if(r.length<=t)return o;let e=0,s=0;for(let n=1;n<=t;n++){let i=r[n]-r[n-1];i>=0?e+=i:s-=i}e/=t,s/=t,o[t]=s===0?100:100-100/(1+e/s);for(let n=t+1;n<r.length;n++){let i=r[n]-r[n-1],a=i>0?i:0,c=i<0?-i:0;e=(e*(t-1)+a)/t,s=(s*(t-1)+c)/t,o[n]=s===0?100:100-100/(1+e/s)}return o}function re(r,t=12,o=26,e=9){let s=p(r,t),n=p(r,o),i=r.map((l,u)=>s[u]-n[u]),a=p(i,e),c=i.map((l,u)=>l-a[u]);return{line:i,signalLine:a,hist:c}}function se(r,t=20,o=2){let e=x(r,t),s=new Array(r.length).fill(NaN),n=new Array(r.length).fill(NaN);for(let i=t-1;i<r.length;i++){let a=0;for(let l=i-t+1;l<=i;l++){let u=r[l]-e[i];a+=u*u}let c=Math.sqrt(a/t);s[i]=e[i]+o*c,n[i]=e[i]-o*c}return{upper:s,mid:e,lower:n}}function v(r,t=14){let o=new Array(r.length).fill(0);for(let n=0;n<r.length;n++){let i=r[n];if(n===0)o[n]=i.high-i.low;else{let a=r[n-1].close;o[n]=Math.max(i.high-i.low,Math.abs(i.high-a),Math.abs(i.low-a))}}let e=new Array(r.length).fill(0);if(r.length===0)return e;let s=0;for(let n=0;n<r.length;n++)n<t?(s+=o[n],e[n]=s/(n+1)):e[n]=(e[n-1]*(t-1)+o[n])/t;return e}function ie(r,t=14){let o=r.length,e=new Array(o).fill(20),s=new Array(o).fill(20),n=new Array(o).fill(20);if(o<=t+1)return{adx:e,plusDi:s,minusDi:n};let i=v(r,t),a=new Array(o).fill(0),c=new Array(o).fill(0),l=new Array(o).fill(0);for(let u=1;u<o;u++){let m=r[u].high-r[u-1].high,f=r[u-1].low-r[u].low,g=m>f&&m>0?m:0,h=f>m&&f>0?f:0;u===1?(a[u]=g,c[u]=h):(a[u]=(a[u-1]*(t-1)+g)/t,c[u]=(c[u-1]*(t-1)+h)/t);let d=i[u]||1e-8;s[u]=100*a[u]/d,n[u]=100*c[u]/d;let w=s[u]+n[u];l[u]=w===0?0:100*Math.abs(s[u]-n[u])/w,e[u]=u<=t?l[u]:(e[u-1]*(t-1)+l[u])/t}return{adx:e,plusDi:s,minusDi:n}}function ae(r,t=10,o=3){let e=r.length,s=v(r,t),n=new Array(e).fill(0),i=new Array(e).fill(0),a=new Array(e).fill(1),c=new Array(e).fill(0);for(let l=0;l<e;l++){let u=(r[l].high+r[l].low)/2,m=u+o*s[l],f=u-o*s[l];if(l===0){n[l]=m,i[l]=f,a[l]=1,c[l]=i[l];continue}n[l]=m<n[l-1]||r[l-1].close>n[l-1]?m:n[l-1],i[l]=f>i[l-1]||r[l-1].close<i[l-1]?f:i[l-1],a[l-1]===1?a[l]=r[l].close<i[l]?-1:1:a[l]=r[l].close>n[l]?1:-1,c[l]=a[l]===1?i[l]:n[l]}return{trend:a,line:c}}function ce(r,t=24){let o=r.length,e=new Array(o).fill(0),s=new Array(o).fill(0);for(let n=0;n<o;n++){let i=Math.max(0,n-t+1),a=0,c=0;for(let m=i;m<=n;m++){let f=(r[m].high+r[m].low+r[m].close)/3,g=Math.max(r[m].volume,1e-6);a+=f*g,c+=g}let l=c>0?a/c:r[n].close;e[n]=l;let u=0;for(let m=i;m<=n;m++){let f=(r[m].high+r[m].low+r[m].close)/3;u+=(f-l)*(f-l)}s[n]=Math.sqrt(u/Math.max(1,n-i+1))}return{vwap:e,std:s}}function le(r,t=20){let o=r.length,e=new Array(o).fill(0),s=new Array(o).fill(0);for(let n=0;n<o;n++){let i=Math.max(0,n-t+1),a=-1/0,c=1/0;for(let l=i;l<=n;l++)r[l].high>a&&(a=r[l].high),r[l].low<c&&(c=r[l].low);e[n]=a,s[n]=c}return{high:e,low:s}}function ue(r){let t=(i,a)=>{let c=Math.max(0,i-a+1),l=-1/0,u=1/0;for(let m=c;m<=i;m++)r[m].high>l&&(l=r[m].high),r[m].low<u&&(u=r[m].low);return(l+u)/2},o=[],e=[],s=[],n=[];for(let i=0;i<r.length;i++){let a=t(i,9),c=t(i,26);o.push(a),e.push(c),s.push((a+c)/2),n.push(t(i,52))}return{tenkan:o,kijun:e,spanA:s,spanB:n}}function me(r,t=20,o=1.5){let e=r.map(c=>c.close),s=p(e,t),n=v(r,t),i=s.map((c,l)=>c+o*n[l]),a=s.map((c,l)=>c-o*n[l]);return{upper:i,mid:s,lower:a}}function fe(r,t=5,o=35){let e=p(r,t),s=p(r,o);return r.map((n,i)=>n>0?(e[i]-s[i])/n*100:0)}function he(r,t=21){let o=p(r,t),e=p(o,t);return o.map((s,n)=>2*s-e[n])}function be(r,t=14,o=14){let e=Z(r,t),s=new Array(r.length).fill(50);for(let i=0;i<r.length;i++){let a=Math.max(0,i-o+1),c=1/0,l=-1/0;for(let m=a;m<=i;m++)e[m]<c&&(c=e[m]),e[m]>l&&(l=e[m]);let u=l-c;s[i]=u>1e-6?(e[i]-c)/u*100:50}let n=x(s,3).map((i,a)=>Number.isFinite(i)?i:s[a]);return{k:s,d:n}}function ge(r,t=22,o=2.6){let e=r.length,s=v(r,t),n=new Array(e).fill(1),i=new Array(e).fill(0),a=new Array(e).fill(0);for(let c=0;c<e;c++){let l=Math.max(0,c-t+1),u=-1/0,m=1/0;for(let h=l;h<=c;h++)r[h].high>u&&(u=r[h].high),r[h].low<m&&(m=r[h].low);let f=u-o*s[c],g=m+o*s[c];if(c===0){i[c]=f,a[c]=g,n[c]=1;continue}i[c]=r[c-1].close>i[c-1]?Math.max(f,i[c-1]):f,a[c]=r[c-1].close<a[c-1]?Math.min(g,a[c-1]):g,r[c].close>a[c-1]?n[c]=1:r[c].close<i[c-1]?n[c]=-1:n[c]=n[c-1]}return{trend:n,longStop:i,shortStop:a}}function z(r,t){let o=r[t],e=Math.max(0,t-24),s=1/0,n=-1/0;for(let u=e;u<t;u++)r[u].low<s&&(s=r[u].low),r[u].high>n&&(n=r[u].high);Number.isFinite(s)||(s=o.low),Number.isFinite(n)||(n=o.high);let i=o.low<s&&o.close>s,a=o.high>n&&o.close<n,c=!1,l=!1;return t>=2&&(c=r[t].low>r[t-2].high,l=r[t].high<r[t-2].low),{swingLow:s,swingHigh:n,bullSweep:i,bearSweep:a,bullFvg:c,bearFvg:l,demandZone:s+(o.close-s)*.25,supplyZone:n-(n-o.close)*.25}}function O(r){let t=r.map(o=>o.close);return{closes:t,ema8:p(t,8),ema21:p(t,21),ema50:p(t,50),ema200:p(t,200),rsi14:Z(t,14),macd:re(t,12,26,9),bb:se(t,20,2),atr14:v(r,14),adx14:ie(r,14),supertrend:ae(r,10,3),vwap:ce(r,24),donchian20:le(r,20),ichimoku:ue(r),keltner20:me(r,20,1.5),ewo:fe(t,5,35),zlsma21:he(t,21),stochRsi:be(t,14,14),chandelier:ge(r,22,2.6)}}function b(r,t){return{direction:"WAIT",confidence:35,entryPrice:r,rawStopLoss:r*.99,rawTakeProfit:r*1.015,reasonCn:t}}var I=[{id:"nfi_multi",name:"NFI \u591A\u56E0\u5B50\u5171\u632F",sourceRepo:"iterativv/NostalgiaForInfinity",styleTag:"\u591A\u6307\u6807\u5171\u632F",highLevAffinity:1.15,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.rsi14[o],i=t.rsi14[Math.max(0,o-1)],a=t.ema8[o],c=t.ema21[o],l=t.ema50[o],u=t.bb.lower[o],m=t.bb.upper[o];if(e.close<=u*1.006&&n>i&&n<42||a>c&&c>=l&&n>44&&n<66&&e.close>=c){let f=Math.min(e.close,a>0?(e.close+a)/2:e.close);return{direction:"LONG",confidence:n<42?78:72,entryPrice:f,rawStopLoss:f-s*1.5,rawTakeProfit:f+s*2.8,reasonCn:n<42?"NFI \u8D85\u8DCC\u4E0B\u8F68\u56DE\u52FE\uFF0C\u77ED\u7EBF\u53CD\u5F39\u5171\u632F":"NFI \u5747\u7EBF\u591A\u5934\u6392\u5217\u4E14 RSI \u5904\u4E8E\u5065\u5EB7\u62C9\u5347\u533A"}}if(e.close>=m*.994&&n<i&&n>58||a<c&&c<=l&&n<56&&n>34&&e.close<=c){let f=Math.max(e.close,a>0?(e.close+a)/2:e.close);return{direction:"SHORT",confidence:n>58?78:72,entryPrice:f,rawStopLoss:f+s*1.5,rawTakeProfit:f-s*2.8,reasonCn:n>58?"NFI \u51B2\u9AD8\u4E0A\u8F68\u62D0\u5934\uFF0C\u7A7A\u5934\u538B\u5236\u5171\u632F":"NFI \u5747\u7EBF\u7A7A\u5934\u538B\u5236\u4E14\u53CD\u5F39\u4E4F\u529B"}}return b(e.close,"NFI \u591A\u56E0\u5B50\u6761\u4EF6\u672A\u5B8C\u5168\u5171\u632F\uFF0C\u7B49\u5F85\u56DE\u8E29")}},{id:"binh_cluc",name:"BinH+Cluc \u6284\u5E95\u53CD\u5F39",sourceRepo:"freqtrade/freqtrade-strategies",styleTag:"\u5E03\u6797\u5747\u503C\u56DE\u5F52",highLevAffinity:1.12,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.bb.lower[o],i=t.bb.upper[o],a=t.bb.mid[o],c=t.rsi14[o];return e.low<=n*1.004&&e.close>e.open*.998&&c<45?{direction:"LONG",confidence:76,entryPrice:e.close,rawStopLoss:Math.min(e.low,e.close-s*1.3),rawTakeProfit:Math.max(a,e.close+s*2.2),reasonCn:"BinH+Cluc \u6355\u6349\u5230\u5E03\u6797\u4E0B\u8F68\u6B62\u8DCC\u4F01\u7A33\u4FE1\u53F7"}:e.high>=i*.996&&e.close<e.open*1.002&&c>55?{direction:"SHORT",confidence:76,entryPrice:e.close,rawStopLoss:Math.max(e.high,e.close+s*1.3),rawTakeProfit:Math.min(a,e.close-s*2.2),reasonCn:"BinH+Cluc \u6355\u6349\u5230\u5E03\u6797\u4E0A\u8F68\u6EDE\u6DA8\u56DE\u843D\u4FE1\u53F7"}:b(e.close,"\u4EF7\u683C\u4F4D\u4E8E\u5E03\u6797\u5E26\u4E2D\u6BB5\uFF0C\u672A\u89E6\u53CA\u6781\u503C\u53CD\u8F6C\u4F4D")}},{id:"supertrend_atr",name:"Supertrend \u8D85\u7EA7\u8D8B\u52BF",sourceRepo:"freqtrade/SupertrendStrategy",styleTag:"\u987A\u52BF\u8D8B\u52BF\u8DDF\u8E2A",highLevAffinity:.95,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.supertrend.trend[o],i=t.supertrend.trend[Math.max(0,o-1)],a=t.supertrend.line[o],c=t.macd.hist[o];if(n===1&&(i===-1||c>0)){let l=Math.max(s*1.1,Math.min(e.close-a,s*2.5));return{direction:"LONG",confidence:i===-1?82:70,entryPrice:e.close,rawStopLoss:e.close-l,rawTakeProfit:e.close+l*2.1,reasonCn:i===-1?"Supertrend \u521A\u521A\u7FFB\u591A\uFF0C\u542F\u52A8\u4E0A\u6DA8\u6CE2\u6BB5":"Supertrend \u6301\u7EED\u591A\u5934\u901A\u9053\u4E14 MACD \u914D\u5408"}}if(n===-1&&(i===1||c<0)){let l=Math.max(s*1.1,Math.min(a-e.close,s*2.5));return{direction:"SHORT",confidence:i===1?82:70,entryPrice:e.close,rawStopLoss:e.close+l,rawTakeProfit:e.close-l*2.1,reasonCn:i===1?"Supertrend \u521A\u521A\u7FFB\u7A7A\uFF0C\u542F\u52A8\u4E0B\u8DCC\u6CE2\u6BB5":"Supertrend \u6301\u7EED\u7A7A\u5934\u901A\u9053\u4E14\u52A8\u80FD\u5411\u4E0B"}}return b(e.close,"Supertrend \u65B9\u5411\u4E0E MACD \u5B58\u5728\u80CC\u79BB\uFF0C\u6682\u4E0D\u8FFD\u5355")}},{id:"smc_orderblock",name:"SMC \u673A\u6784\u8BA2\u5355\u5757 & \u626B\u635F",sourceRepo:"joshyattridge/smart-money-concepts",styleTag:"\u673A\u6784\u8BA2\u5355\u6D41",highLevAffinity:1.25,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=z(r,o),i=e.close<=n.demandZone*1.004&&e.close>=n.swingLow*.998,a=e.close>=n.supplyZone*.996&&e.close<=n.swingHigh*1.002;if(n.bullSweep||n.bullFvg&&e.close>t.ema21[o]||i&&e.close>e.open){let c=Math.min(n.swingLow-s*.25,e.close-s*1.1);return{direction:"LONG",confidence:n.bullSweep?84:74,entryPrice:e.close,rawStopLoss:c,rawTakeProfit:e.close+Math.abs(e.close-c)*2.4,reasonCn:n.bullSweep?"SMC \u51FA\u73B0\u4E0B\u63D2\u9488\u626B\u6D41\u52A8\u6027\u6536\u56DE\uFF0C\u673A\u6784\u4E70\u76D8\u62A4\u76D8\u660E\u663E":"SMC \u56DE\u8E29\u4E0B\u65B9\u9700\u6C42\u8BA2\u5355\u5757\u5E76\u6536\u9633\u786E\u8BA4"}}if(n.bearSweep||n.bearFvg&&e.close<t.ema21[o]||a&&e.close<e.open){let c=Math.max(n.swingHigh+s*.25,e.close+s*1.1);return{direction:"SHORT",confidence:n.bearSweep?84:74,entryPrice:e.close,rawStopLoss:c,rawTakeProfit:e.close-Math.abs(c-e.close)*2.4,reasonCn:n.bearSweep?"SMC \u51FA\u73B0\u4E0A\u63D2\u9488\u730E\u6740\u6B62\u635F\u540E\u56DE\u843D\uFF0C\u673A\u6784\u538B\u5236\u660E\u663E":"SMC \u89E6\u53CA\u4E0A\u65B9\u4F9B\u7ED9\u8BA2\u5355\u5757\u53D7\u963B\u6536\u9634"}}return b(e.close,"SMC \u5C1A\u672A\u89E6\u53D1\u5173\u952E\u8BA2\u5355\u5757\u6216\u626B\u6D41\u52A8\u6027\u7ED3\u6784")}},{id:"ema_adx_momentum",name:"EMA \u4E1D\u5E26 + ADX \u52A8\u80FD",sourceRepo:"freqtrade/freqtrade-strategies",styleTag:"\u5F3A\u8D8B\u52BF\u52A8\u80FD",highLevAffinity:1,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.adx14.adx[o],i=t.adx14.plusDi[o],a=t.adx14.minusDi[o],c=t.ema8[o],l=t.ema21[o],u=t.ema50[o];return n>=20&&i>a&&c>l&&e.close>u?{direction:"LONG",confidence:Math.min(86,Math.round(62+n*.5)),entryPrice:e.close,rawStopLoss:Math.min(l-s*.6,e.close-s*1.4),rawTakeProfit:e.close+s*2.8,reasonCn:"ADX \u8D8B\u52BF\u5F3A\u5EA6\u8FBE\u6807\uFF0CEMA \u4E1D\u5E26\u591A\u5934\u53D1\u6563\u987A\u52BF\u770B\u591A"}:n>=20&&a>i&&c<l&&e.close<u?{direction:"SHORT",confidence:Math.min(86,Math.round(62+n*.5)),entryPrice:e.close,rawStopLoss:Math.max(l+s*.6,e.close+s*1.4),rawTakeProfit:e.close-s*2.8,reasonCn:"ADX \u4E0B\u8DCC\u52A8\u80FD\u660E\u786E\uFF0CEMA \u4E1D\u5E26\u7A7A\u5934\u53D1\u6563\u987A\u52BF\u770B\u7A7A"}:b(e.close,"ADX \u8D8B\u52BF\u5F3A\u5EA6\u4E0D\u8DB3\uFF0C\u76D8\u9762\u504F\u6A2A\u76D8\u6574\u7406")}},{id:"bb_rsi_reversal",name:"\u5E03\u6797\u5E26 + RSI \u6781\u503C\u53CD\u8F6C",sourceRepo:"freqtrade/BbandRsi",styleTag:"\u8D85\u4E70\u8D85\u5356\u53CD\u8F6C",highLevAffinity:1.1,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.rsi14[o],i=t.bb.lower[o],a=t.bb.upper[o];return n<=34&&e.close<=i*1.008?{direction:"LONG",confidence:77,entryPrice:e.close,rawStopLoss:e.close-s*1.35,rawTakeProfit:t.bb.mid[o]>e.close?t.bb.mid[o]:e.close+s*2.4,reasonCn:"RSI \u8FDB\u5165\u8D85\u5356\u533A\u95F4\u4E14\u903C\u8FD1\u5E03\u6797\u4E0B\u8F68\uFF0C\u9AD8\u80DC\u7387\u53CD\u5F39\u4F4D"}:n>=66&&e.close>=a*.992?{direction:"SHORT",confidence:77,entryPrice:e.close,rawStopLoss:e.close+s*1.35,rawTakeProfit:t.bb.mid[o]<e.close?t.bb.mid[o]:e.close-s*2.4,reasonCn:"RSI \u8FDB\u5165\u8D85\u4E70\u533A\u95F4\u4E14\u903C\u8FD1\u5E03\u6797\u4E0A\u8F68\uFF0C\u77ED\u7EBF\u56DE\u843D\u6982\u7387\u5927"}:b(e.close,"RSI \u4E0E\u5E03\u6797\u5E26\u5747\u5728\u5E38\u6001\u533A\u95F4\uFF0C\u672A\u51FA\u73B0\u8D85\u4E70\u8D85\u5356\u6781\u503C")}},{id:"vwap_reversion",name:"VWAP \u673A\u6784\u5747\u4EF7\u56DE\u5F52",sourceRepo:"jesse-ai/jesse",styleTag:"\u673A\u6784\u6210\u672C\u7EBF",highLevAffinity:1.2,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.vwap.vwap[o],i=t.vwap.std[o]||s*.8,a=i>0?(e.close-n)/i:0;return a<=-1.35||e.low<=n&&e.close>n&&t.ema8[o]>t.ema21[o]?{direction:"LONG",confidence:a<=-1.35?76:70,entryPrice:e.close,rawStopLoss:e.close-s*1.25,rawTakeProfit:a<=-1.35?Math.max(n,e.close+s*2):e.close+s*2.3,reasonCn:a<=-1.35?"\u4EF7\u683C\u5927\u5E45\u4F4E\u4E8E\u673A\u6784 VWAP \u6210\u672C\u7EBF\uFF0C\u5B58\u5728\u5F3A\u5747\u503C\u56DE\u5F52":"\u56DE\u8E29\u673A\u6784 VWAP \u5747\u4EF7\u83B7\u652F\u6491\u53CD\u5F39"}:a>=1.35||e.high>=n&&e.close<n&&t.ema8[o]<t.ema21[o]?{direction:"SHORT",confidence:a>=1.35?76:70,entryPrice:e.close,rawStopLoss:e.close+s*1.25,rawTakeProfit:a>=1.35?Math.min(n,e.close-s*2):e.close-s*2.3,reasonCn:a>=1.35?"\u4EF7\u683C\u663E\u8457\u504F\u79BB\u673A\u6784 VWAP \u4E0A\u65B9\uFF0C\u83B7\u5229\u76D8\u56DE\u5410\u538B\u529B\u5927":"\u53CD\u62BD\u673A\u6784 VWAP \u6210\u672C\u7EBF\u53D7\u963B\u56DE\u843D"}:b(e.close,"\u4EF7\u683C\u7D27\u8D34 VWAP \u673A\u6784\u5747\u4EF7\u9644\u8FD1\uFF0C\u65E0\u660E\u663E\u504F\u79BB\u4F18\u52BF")}},{id:"ichimoku_cloud",name:"\u4E00\u76EE\u5747\u8861\u4E91\u7A81\u7834",sourceRepo:"freqtrade/Ichimoku",styleTag:"\u4E91\u5C42\u8D8B\u52BF",highLevAffinity:.92,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.ichimoku.tenkan[o],i=t.ichimoku.kijun[o],a=Math.max(t.ichimoku.spanA[o],t.ichimoku.spanB[o]),c=Math.min(t.ichimoku.spanA[o],t.ichimoku.spanB[o]);return e.close>a&&n>=i?{direction:"LONG",confidence:74,entryPrice:e.close,rawStopLoss:Math.min(i-s*.4,e.close-s*1.6),rawTakeProfit:e.close+s*3,reasonCn:"\u7AD9\u7A33\u4E00\u76EE\u5747\u8861\u4E91\u5C42\u4E0A\u65B9\u4E14\u8F6C\u6362\u7EBF\u91D1\u53C9\u57FA\u51C6\u7EBF\uFF0C\u4E2D\u7EBF\u770B\u6DA8"}:e.close<c&&n<=i?{direction:"SHORT",confidence:74,entryPrice:e.close,rawStopLoss:Math.max(i+s*.4,e.close+s*1.6),rawTakeProfit:e.close-s*3,reasonCn:"\u8DCC\u7834\u4E00\u76EE\u5747\u8861\u4E91\u5C42\u4E0B\u65B9\u4E14\u8F6C\u6362\u7EBF\u6B7B\u53C9\u57FA\u51C6\u7EBF\uFF0C\u4E2D\u7EBF\u627F\u538B"}:b(e.close,"\u4EF7\u683C\u5904\u4E8E\u4E00\u76EE\u5747\u8861\u4E91\u5C42\u5185\u90E8\uFF0C\u5C5E\u4E8E\u9707\u8361\u533A")}},{id:"donchian_turtle",name:"Donchian \u6D77\u9F9F\u7A81\u7834",sourceRepo:"freqtrade/TurtleBreakout",styleTag:"\u901A\u9053\u7A81\u7834",highLevAffinity:.9,evaluate({candles:r,pack:t,index:o}){if(o<2)return b(r[o].close,"\u6837\u672C\u4E0D\u8DB3");let e=r[o],s=t.atr14[o]||e.close*.005,n=t.donchian20.high[o-1],i=t.donchian20.low[o-1],a=(n+i)/2;return e.close>=n*.999&&t.rsi14[o]>52?{direction:"LONG",confidence:75,entryPrice:e.close,rawStopLoss:Math.max(a,e.close-s*1.6),rawTakeProfit:e.close+s*3.1,reasonCn:"\u653E\u91CF\u7A81\u7834\u8FD1 20 \u6839 K \u7EBF\u6D77\u9F9F\u4E0A\u8F68\uFF0C\u987A\u52BF\u8FFD\u51FB\u6CE2\u6BB5"}:e.close<=i*1.001&&t.rsi14[o]<48?{direction:"SHORT",confidence:75,entryPrice:e.close,rawStopLoss:Math.min(a,e.close+s*1.6),rawTakeProfit:e.close-s*3.1,reasonCn:"\u8DCC\u7834\u8FD1 20 \u6839 K \u7EBF\u6D77\u9F9F\u4E0B\u8F68\uFF0C\u987A\u52BF\u7A7A\u5934\u5EF6\u7EED"}:b(e.close,"\u672A\u7A81\u7834 20 \u5468\u671F\u6D77\u9F9F\u9AD8\u4F4E\u8F68\uFF0C\u4FDD\u6301\u89C2\u671B")}},{id:"macro_funding_agent",name:"\u5168\u5C40\u65B0\u95FB+\u6C47\u7387+\u8D44\u91D1\u8D39\u7387",sourceRepo:"TauricResearch/TradingAgents",styleTag:"\u5168\u5C40\u5B8F\u89C2\u60C5\u7EEA",highLevAffinity:1.05,evaluate({candles:r,pack:t,index:o,ticker:e,macro:s}){let n=r[o],i=t.atr14[o]||n.close*.005,a=0;return t.ema8[o]>t.ema21[o]?a+=20:a-=20,t.macd.hist[o]>0?a+=15:a-=15,s&&(a+=s.globalScore*.55),e&&(e.fundingRate<-5e-5?a+=14:e.fundingRate>25e-5&&(a-=14),e.longShortRatio<.9?a+=10:e.longShortRatio>1.9&&(a-=10)),a>=18?{direction:"LONG",confidence:Math.min(88,Math.round(58+a*.45)),entryPrice:n.close,rawStopLoss:n.close-i*1.5,rawTakeProfit:n.close+i*2.7,reasonCn:"\u878D\u5408\u8D44\u91D1\u8D39\u7387\u3001\u7F8E\u5143\u6C47\u7387\u3001\u56FD\u9645\u65B0\u95FB\u4E0E\u6280\u672F\u9762\uFF0C\u5168\u5C40\u56E0\u5B50\u504F\u591A"}:a<=-18?{direction:"SHORT",confidence:Math.min(88,Math.round(58+Math.abs(a)*.45)),entryPrice:n.close,rawStopLoss:n.close+i*1.5,rawTakeProfit:n.close-i*2.7,reasonCn:"\u878D\u5408\u8D44\u91D1\u8D39\u7387\u3001\u7F8E\u5143\u6C47\u7387\u3001\u56FD\u9645\u65B0\u95FB\u4E0E\u6280\u672F\u9762\uFF0C\u5168\u5C40\u56E0\u5B50\u627F\u538B\u504F\u7A7A"}:b(n.close,"\u65B0\u95FB\u3001\u6C47\u7387\u4E0E\u8D44\u91D1\u9762\u4FE1\u53F7\u6682\u65F6\u4E2D\u6027\uFF0C\u65E0\u5355\u8FB9\u5B8F\u89C2\u4F18\u52BF")}},{id:"e0v1e_ewo",name:"E0V1E \u6CE2\u6D6A\u52A8\u91CF\u5408\u7EA6",sourceRepo:"ssssi/freqtrade_strs",styleTag:"\u5408\u7EA6\u51A0\u519B\u6CE2\u6BB5",highLevAffinity:1.22,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.ewo[o],i=t.rsi14[o],a=t.ema21[o];return e.close<a*.996&&n>.25&&i<52||n<-.65&&i<34&&e.close>e.open?{direction:"LONG",confidence:80,entryPrice:e.close,rawStopLoss:e.close-s*1.3,rawTakeProfit:e.close+s*2.7,reasonCn:"E0V1E \u6CE2\u6D6A\u52A8\u91CF\u4E0E\u5747\u7EBF\u504F\u79BB\u5171\u632F\uFF0C\u5408\u7EA6\u4F4E\u5438\u7A97\u53E3\u660E\u786E"}:e.close>a*1.004&&n<-.25&&i>48||n>.65&&i>66&&e.close<e.open?{direction:"SHORT",confidence:80,entryPrice:e.close,rawStopLoss:e.close+s*1.3,rawTakeProfit:e.close-s*2.7,reasonCn:"E0V1E \u6CE2\u6D6A\u52A8\u91CF\u8F6C\u5F31\u4E14\u4EF7\u683C\u8D85\u6DA8\u504F\u79BB\uFF0C\u5408\u7EA6\u9AD8\u7A7A\u4F18\u52BF\u660E\u663E"}:b(e.close,"E0V1E \u52A8\u91CF\u4E0E\u5747\u7EBF\u504F\u79BB\u6682\u672A\u8FBE\u6807")}},{id:"ttm_squeeze_pro",name:"TTM \u6CE2\u52A8\u6324\u538B\u7206\u53D1",sourceRepo:"jicheolha/crypto-trading-bot",styleTag:"\u5408\u7EA6\u7A81\u7834\u66B4\u51FB",highLevAffinity:1.18,evaluate({candles:r,pack:t,index:o}){if(o<2)return b(r[o].close,"\u6837\u672C\u4E0D\u8DB3");let e=r[o],s=t.atr14[o]||e.close*.005,n=t.bb.upper[o-1]<=t.keltner20.upper[o-1]*1.003&&t.bb.lower[o-1]>=t.keltner20.lower[o-1]*.997,i=t.macd.hist[o],a=t.macd.hist[o-1];return(n||t.adx14.adx[o]>18)&&i>0&&i>a&&e.close>t.keltner20.mid[o]?{direction:"LONG",confidence:n?85:73,entryPrice:e.close,rawStopLoss:Math.min(t.keltner20.mid[o]-s*.4,e.close-s*1.35),rawTakeProfit:e.close+s*3,reasonCn:n?"TTM \u7F29\u53E3\u6324\u538B\u5411\u4E0A\u7206\u53D1\uFF0C\u5408\u7EA6\u4E3B\u5347\u6D6A\u542F\u52A8":"\u80AF\u7279\u7EB3\u4E2D\u8F68\u4E0A\u65B9\u52A8\u80FD\u52A0\u901F\u770B\u591A"}:(n||t.adx14.adx[o]>18)&&i<0&&i<a&&e.close<t.keltner20.mid[o]?{direction:"SHORT",confidence:n?85:73,entryPrice:e.close,rawStopLoss:Math.max(t.keltner20.mid[o]+s*.4,e.close+s*1.35),rawTakeProfit:e.close-s*3,reasonCn:n?"TTM \u7F29\u53E3\u6324\u538B\u5411\u4E0B\u7834\u4F4D\uFF0C\u5408\u7EA6\u7A7A\u5934\u52A0\u901F":"\u80AF\u7279\u7EB3\u4E2D\u8F68\u4E0B\u65B9\u52A8\u80FD\u52A0\u901F\u770B\u7A7A"}:b(e.close,"\u6CE2\u52A8\u7387\u4ECD\u5728\u84C4\u529B\u6574\u7406\uFF0C\u7B49\u5F85\u6324\u538B\u653E\u91CF\u7A81\u7834")}},{id:"chandelier_zlsma",name:"\u540A\u706F\u6B62\u635F + ZLSMA \u96F6\u5EF6\u8FDF",sourceRepo:"freqtrade/ChandelierExit-ZLSMA",styleTag:"\u96F6\u5EF6\u8FDF\u8D8B\u52BF\u5408\u7EA6",highLevAffinity:1.24,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.chandelier.trend[o],i=t.chandelier.trend[Math.max(0,o-1)],a=t.zlsma21[o];if(n===1&&e.close>=a){let c=Math.max(t.chandelier.longStop[o],e.close-s*1.6);return{direction:"LONG",confidence:i===-1?84:75,entryPrice:e.close,rawStopLoss:c<e.close?c:e.close-s*1.2,rawTakeProfit:e.close+s*2.6,reasonCn:i===-1?"\u540A\u706F\u4FE1\u53F7\u521A\u7FFB\u591A\u4E14\u7AD9\u7A33 ZLSMA \u96F6\u5EF6\u8FDF\u5747\u7EBF":"ZLSMA \u591A\u5934\u62A4\u822A\uFF0C\u5408\u7EA6\u987A\u52BF\u5EF6\u7EED"}}if(n===-1&&e.close<=a){let c=Math.min(t.chandelier.shortStop[o],e.close+s*1.6);return{direction:"SHORT",confidence:i===1?84:75,entryPrice:e.close,rawStopLoss:c>e.close?c:e.close+s*1.2,rawTakeProfit:e.close-s*2.6,reasonCn:i===1?"\u540A\u706F\u4FE1\u53F7\u521A\u7FFB\u7A7A\u4E14\u8DCC\u7834 ZLSMA \u96F6\u5EF6\u8FDF\u5747\u7EBF":"ZLSMA \u7A7A\u5934\u538B\u5236\uFF0C\u5408\u7EA6\u987A\u52BF\u770B\u7A7A"}}return b(e.close,"\u540A\u706F\u8D8B\u52BF\u4E0E ZLSMA \u65B9\u5411\u672A\u540C\u6B65\uFF0C\u6682\u4E0D\u8FDB\u573A")}},{id:"sma_offset_protect",name:"SMA \u504F\u79BB\u4FDD\u62A4\u6284\u5E95/\u6478\u9876",sourceRepo:"thierryjmartin/SMAOffsetProtectOptV1",styleTag:"\u5408\u7EA6\u9632\u63D2\u9488\u5747\u503C",highLevAffinity:1.2,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.ema21[o],i=n>0?(e.close-n)/n*100:0,a=t.rsi14[o];return i<=-.55&&a<42&&e.close>e.low+(e.high-e.low)*.35?{direction:"LONG",confidence:78,entryPrice:e.close,rawStopLoss:e.close-s*1.2,rawTakeProfit:Math.max(n,e.close+s*2.1),reasonCn:"SMAOffset \u6355\u6349\u5230\u4E0B\u65B9\u8D85\u8DCC\u504F\u79BB\u4E0E\u4E0B\u5F71\u7EBF\u627F\u63A5\uFF0C\u56DE\u5F52\u5747\u7EBF\u80DC\u7387\u9AD8"}:i>=.55&&a>58&&e.close<e.high-(e.high-e.low)*.35?{direction:"SHORT",confidence:78,entryPrice:e.close,rawStopLoss:e.close+s*1.2,rawTakeProfit:Math.min(n,e.close-s*2.1),reasonCn:"SMAOffset \u6355\u6349\u5230\u4E0A\u65B9\u8D85\u6DA8\u504F\u79BB\u4E0E\u4E0A\u5F71\u7EBF\u629B\u538B\uFF0C\u56DE\u843D\u5747\u7EBF\u80DC\u7387\u9AD8"}:b(e.close,"\u4EF7\u683C\u8D34\u8FD1\u5747\u7EBF\u4E2D\u67A2\uFF0C\u672A\u51FA\u73B0\u6709\u6548\u504F\u79BB\u5957\u5229\u7A7A\u95F4")}},{id:"passivbot_band",name:"Passivbot \u6C38\u7EED\u5F39\u6027\u63A5\u9488",sourceRepo:"enarjord/passivbot",styleTag:"\u6C38\u7EED\u5408\u7EA6\u9006\u5411\u63A5\u9488",highLevAffinity:1.26,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=(t.ema8[o]+t.ema50[o])/2,i=n-s*1.35,a=n+s*1.35;return e.low<=i&&e.close>i*.998?{direction:"LONG",confidence:79,entryPrice:e.close,rawStopLoss:e.close-s*1.15,rawTakeProfit:Math.max(n,e.close+s*2),reasonCn:"Passivbot \u5F39\u6027\u4E0B\u8F68\u6210\u529F\u63A5\u9488\uFF0C\u987A\u52BF\u5403\u56DE\u62BD\u4E2D\u67A2\u5229\u6DA6"}:e.high>=a&&e.close<a*1.002?{direction:"SHORT",confidence:79,entryPrice:e.close,rawStopLoss:e.close+s*1.15,rawTakeProfit:Math.min(n,e.close-s*2),reasonCn:"Passivbot \u5F39\u6027\u4E0A\u8F68\u9047\u963B\u56DE\u843D\uFF0C\u987A\u52BF\u5403\u56DE\u62BD\u4E2D\u67A2\u7A7A\u5355"}:b(e.close,"\u672A\u89E6\u53CA Passivbot \u6C38\u7EED\u5F39\u6027\u63A5\u9488\u4E0A\u4E0B\u8F68")}},{id:"ema200_stoch_scalp",name:"EMA200 + StochRSI \u9AD8\u9891\u5265\u5934\u76AE",sourceRepo:"freqtrade/EMA200-StochRSI-Scalp",styleTag:"\u9AD8\u500D\u5408\u7EA6\u738B\u724C",highLevAffinity:1.32,evaluate({candles:r,pack:t,index:o}){let e=r[o],s=t.atr14[o]||e.close*.005,n=t.ema200[o],i=t.stochRsi.k[o],a=t.stochRsi.d[o],c=t.stochRsi.k[Math.max(0,o-1)];return e.close>=n&&i<=35&&i>=a&&i>c?{direction:"LONG",confidence:83,entryPrice:e.close,rawStopLoss:e.close-s*1.05,rawTakeProfit:e.close+s*2.2,reasonCn:"EMA200 \u5927\u52BF\u770B\u591A + StochRSI \u4F4E\u4F4D\u91D1\u53C9\uFF0C\u9AD8\u500D\u5408\u7EA6\u7CBE\u51C6\u987A\u52BF\u56DE\u8C03\u4F4D"}:e.close<=n&&i>=65&&i<=a&&i<c?{direction:"SHORT",confidence:83,entryPrice:e.close,rawStopLoss:e.close+s*1.05,rawTakeProfit:e.close-s*2.2,reasonCn:"EMA200 \u5927\u52BF\u504F\u7A7A + StochRSI \u9AD8\u4F4D\u6B7B\u53C9\uFF0C\u9AD8\u500D\u5408\u7EA6\u7CBE\u51C6\u53CD\u62BD\u7A7A\u70B9"}:b(e.close,"EMA200 \u987A\u52BF\u533A\u95F4\u5185\u7B49\u5F85 StochRSI \u56DE\u8C03\u91D1\u53C9/\u6B7B\u53C9")}}],de=new Map(I.map(r=>[r.id,r]));function Q(r){let t=Math.max(1,Math.min(100,Math.round(r)));return t<=5?{modeCn:`${t}x \u4F4E\u500D\u6CE2\u6BB5\u6A21\u5F0F`,maxSlToLiqRatio:.35,atrSlMult:2,entryPullbackAtr:.15,rrTargets:[1.6,2.8,4.2],recommendedPositionPct:Math.max(12,Math.round(25-t*2)),riskLevel:"LOW",riskWarningCn:"\u4F4E\u500D\u5B89\u5168\u57AB\u5145\u8DB3\uFF0C\u5141\u8BB8\u5BBD\u6B62\u635F\u62FF\u5927\u6CE2\u6BB5\uFF0C\u91CD\u70B9\u76EF\u7D27 1H/4H/1D \u8D8B\u52BF"}:t<=20?{modeCn:`${t}x \u4E2D\u500D\u987A\u52BF\u6A21\u5F0F`,maxSlToLiqRatio:.45,atrSlMult:1.35,entryPullbackAtr:.22,rrTargets:[1.5,2.4,3.6],recommendedPositionPct:Math.max(6,Math.round(15-t*.4)),riskLevel:"MEDIUM",riskWarningCn:"\u4E2D\u7B49\u6760\u6746\u517C\u987E\u6536\u76CA\u4E0E\u5B89\u5168\uFF0C\u5EFA\u8BAE\u4E25\u683C\u5E26\u6B62\u635F\u5E76\u5206\u6279\u6B62\u76C8"}:t<=50?{modeCn:`${t}x \u9AD8\u500D\u77ED\u7EBF\u98CE\u63A7\u6A21\u5F0F`,maxSlToLiqRatio:.48,atrSlMult:.85,entryPullbackAtr:.3,rrTargets:[1.4,2.1,3],recommendedPositionPct:Math.max(2,Math.round(7-t*.08)),riskLevel:"HIGH",riskWarningCn:"\u9AD8\u6760\u6746\u5DF2\u81EA\u52A8\u6536\u7D27\u6B62\u635F\u81F3\u5F3A\u5E73\u5B89\u5168\u533A\u5185\uFF0C\u5207\u5FCC\u5E02\u4EF7\u8FFD\u6DA8\u6740\u8DCC\uFF0C\u4F18\u5148\u56DE\u8C03\u6302\u5355"}:{modeCn:`${t}x \u8D85\u9AD8\u6760\u6746\u72D9\u51FB\u6A21\u5F0F`,maxSlToLiqRatio:.44,atrSlMult:.5,entryPullbackAtr:.35,rrTargets:[1.3,1.9,2.6],recommendedPositionPct:t>=80?1:2,riskLevel:"EXTREME",riskWarningCn:`${t}x \u53CD\u5411\u6CE2\u52A8\u7EA6 ${(92/t).toFixed(2)}% \u5373\u63A5\u8FD1\u5F3A\u5E73\uFF01\u5DF2\u5207\u6362\u8D85\u7A84\u6B62\u635F\u72D9\u51FB\u4F4D\uFF0C\u52A1\u5FC5\u8F7B\u4ED3 \u2264${t>=80?1:2}% \u4E14\u4E25\u7981\u625B\u5355`}}function H(r,t){return Number.isFinite(r)?Number(t==="BTC"?r.toFixed(1):r.toFixed(2)):0}function $(r,t,o,e){let s=Math.max(1,Math.min(100,o)),i=Math.max(.0035,1/s-.005);return H(t==="SHORT"?r*(1+i):r*(1-i),e)}function Se(r,t,o,e,s,n){let i=$(r,t,o,e),a=Math.abs(r-i)/r,c=Math.max(.0022,a*n.maxSlToLiqRatio),l=s*n.atrSlMult/r,u=Math.min(.0022,c*.7),m=Math.max(u,Math.min(l,c)),f=H(t==="LONG"?r*(1-m):r*(1+m),e),g=Math.abs(r-f)/r,h=Number((g*o*100).toFixed(1)),d=n.rrTargets.map((w,P)=>{let M=g*w,C=H(t==="LONG"?r*(1+M):r*(1-M),e);return{label:`\u6B62\u76C8 ${P+1}`,price:C,pct:Number((M*100).toFixed(2)),leveragedGainPct:Number((M*o*100).toFixed(1)),rr:w}});return{stopLoss:f,stopLossPct:Number((g*100).toFixed(2)),leveragedLossPct:h,takeProfits:d,liquidationPrice:i}}var q={"5m":3e5,"15m":9e5,"30m":18e5,"1H":36e5,"4H":144e5,"1D":864e5};function U(r,t,o=Date.now()){let e=r?.at(-1);return r?.length>=30&&e&&e.ts<=o+5e3&&o-e.ts<=q[t]+12e4}function K(r,t=Date.now()){return Number.isFinite(r?.last)&&r.last>0&&Number.isFinite(r?.marketQuoteAt)&&r.marketQuoteAt<=t+5e3&&t-r.marketQuoteAt<=3e4}function pe({symbol:r,leverage:t,ticker:o,candles:e,macroInputs:s,now:n=Date.now()}){if(!K(o,n)||o.symbol!==r)return{status:"NO_QUOTE",reason:"\u6CA1\u6709 30 \u79D2\u5185\u7684\u6B27\u6613\u62A5\u4EF7\uFF1B\u4E0D\u62FF K \u7EBF\u6536\u76D8\u4EF7\u51D1\u3002"};let i={status:"NO_DATA",price:o.last,quotedAt:o.marketQuoteAt,leverage:t,symbol:r},a=e["5m"];if(!U(a,"5m",n))return{...i,reason:"5 \u5206\u949F K \u7EBF\u4E0D\u8DB3\u6216\u5DF2\u8FC7\u671F\uFF0C\u6682\u4E0D\u8BA1\u7B97\u6B62\u635F\u6B62\u76C8\u3002"};let c=o.fundingRate,l=o.longShortRatio,u=s?.fng,m=Number.isFinite(c)&&Number.isFinite(l)&&Number.isFinite(u),f=u<=18?-22:u<=38?-12:u<=62?6:u<=78?24:-10,g={globalScore:m?f:0},h={long:0,short:0,wait:0,measured:0},d=[];for(let S of Object.keys(q)){let A=e[S];if(!U(A,S,n))continue;let E=O(A),R=A.length-1,T=0,y=0,j=0,D=0,G=0;for(let F of I){if(F.id==="macro_funding_agent"&&!m)continue;let Y=F.evaluate({candles:A,pack:E,index:R,ticker:o,macro:g}),V=t>=35?F.highLevAffinity:1;Y.direction==="LONG"?(T++,D+=V):Y.direction==="SHORT"?(y++,G+=V):j++}let W=g.globalScore/40,_=T>=2&&D+W>G*1.35&&T>y?"LONG":y>=2&&G-W>D*1.35&&y>T?"SHORT":"WAIT";h[_==="LONG"?"long":_==="SHORT"?"short":"wait"]++,h.measured++,d.push({tf:S,l:T,h:y,w:j,dir:_})}let w,P,M;if(h.long!==h.short)w=h.long>h.short?"LONG":"SHORT",P=Math.abs(h.long-h.short)>=2?"CYCLE_CONSENSUS":"CYCLE_NET",M=(P==="CYCLE_CONSENSUS"?"\u5468\u671F\u5171\u8BC6":"\u6709\u6548\u5468\u671F\u51C0\u7968")+"\uFF1A"+h.long+" \u591A / "+h.short+" \u7A7A\u3002";else{let S=a.filter(y=>y.confirmed&&y.ts+q["5m"]<=n);if(S.length<30)return{...i,reason:"\u5DF2\u6536\u76D8\u7684 5 \u5206\u949F K \u7EBF\u4E0D\u8DB3\uFF0C\u6682\u4E0D\u8BA1\u7B97\u70B9\u4F4D\u3002"};let A=O(S),E=S.length-1,R=A.ema8[E],T=A.ema21[E];if(![R,T].every(y=>Number.isFinite(y)&&y>0))return{...i,reason:"\u5DF2\u6536\u76D8\u8D8B\u52BF\u6570\u636E\u4E0D\u8DB3\u3002"};w=R>=T?"LONG":"SHORT",P="CLOSED_EMA",M="\u5468\u671F\u7968\u6570\u6301\u5E73\uFF0C\u6309\u5DF2\u6536\u76D8 5 \u5206\u949F EMA8 "+(R>=T?"\u2265":"<")+" EMA21\u3002"}let C=O(a).atr14[a.length-1];if(!Number.isFinite(C)||C<=0)return{...i,reason:"\u6709\u6548\u6CE2\u52A8\u6570\u636E\u4E0D\u8DB3\uFF0C\u6682\u4E0D\u8BA1\u7B97\u70B9\u4F4D\u3002"};let L=Se(o.last,w,t,r,Math.max(C,o.last*.0012),Q(t)),N=o.last,k=w==="LONG";return!Number.isFinite(L.stopLoss)||L.stopLoss<=0||(k?L.stopLoss>=N||L.stopLoss<=L.liquidationPrice:L.stopLoss<=N||L.stopLoss>=L.liquidationPrice)||L.takeProfits.some(S=>!Number.isFinite(S.price)||S.price<=0||(k?S.price<=N:S.price>=N))?{...i,reason:"\u5F53\u524D\u62A5\u4EF7\u7CBE\u5EA6\u4E0D\u5141\u8BB8\u751F\u6210\u6709\u6548\u98CE\u63A7\u70B9\u4F4D\u3002"}:{...i,status:"READY",direction:w,source:P,reason:M,stopLoss:L.stopLoss,takeProfits:L.takeProfits,vote:h,results:d,strategyCount:I.length,skipped:m?0:1}}return ne(we);})();
+</script>
 <script>
 const TFS = [
   { id: '5m', label: '5 分钟' },
@@ -269,9 +286,10 @@ let state = {
   leverage: 10,
   chartTf: '15m',
   tickers: { BTC: null, ETH: null },
-  funding: { BTC: 0, ETH: 0 },
+  funding: { BTC: null, ETH: null },
   candles: { BTC: {}, ETH: {} },
-  fng: { value: 50, labelCn: '中性观望' },
+  fng: { value: null, labelCn: '暂无数据' },
+  requestSeq: 0, locked: null, lockMode: 'empty', lockTimer: null, lastNotice:'',
   cards: []
 };
 
@@ -348,8 +366,9 @@ function getProfile(lev) {
 function buildCard(sym, tfObj, cs) {
   const lev = state.leverage;
   const pf = getProfile(lev);
-  const price = state.tickers[sym]?.last || cs[cs.length - 1]?.close || 0;
-  if (!cs || cs.length < 30 || !price) return null;
+  const ticker=state.tickers[sym];
+  if (!MobileNowPrice.freshQuote(ticker) || !MobileNowPrice.freshCandle(cs,tfObj.id)) return null;
+  const price=ticker.last;
 
   const closes = cs.map(c => c.close);
   const e8 = ema(closes, 8), e21 = ema(closes, 21), e50 = ema(closes, 50);
@@ -369,7 +388,7 @@ function buildCard(sym, tfObj, cs) {
   else if (r[i] > 52) score += 8; else if (r[i] < 48) score -= 8;
   if (price <= b.low[i] * 1.005) score += 14;
   else if (price >= b.up[i] * 0.995) score -= 14;
-  if (state.fng.value <= 20) score -= 6;
+  if (Number.isFinite(state.fng.value) && state.fng.value <= 20) score -= 6;
   else if (state.fng.value >= 60 && state.fng.value <= 78) score += 8;
   if (state.funding[sym] < -0.00008) score += 8;
   else if (state.funding[sym] > 0.00025) score -= 8;
@@ -405,17 +424,21 @@ function buildCard(sym, tfObj, cs) {
 function updateSummaryAndGauges() {
   const f = state.fng;
   const fCls = f.value <= 30 ? 'down' : f.value >= 65 ? 'up' : 'neutral';
-  document.getElementById('sumFng').innerHTML = `<span class="${fCls}">${f.labelCn} (${f.value})</span>`;
-  document.getElementById('fngDetail').innerHTML = `<span class="${fCls}">${f.labelCn} ${f.value}/100</span>`;
+  document.getElementById('sumFng').textContent=Number.isFinite(f.value)?f.labelCn+' ('+f.value+')':'暂无数据';
+  document.getElementById('fngDetail').textContent=Number.isFinite(f.value)?f.labelCn+' '+f.value+'/100':'暂无数据';
   const deg = -90 + (Math.max(0, Math.min(100, f.value)) / 100) * 180;
   document.getElementById('fngNeedle').setAttribute('transform', `translate(110,106) rotate(${deg})`);
 
-  const fr = state.funding[state.symbol] || 0;
+  const fr = state.funding[state.symbol];
   const frEl = document.getElementById('sumFunding');
-  frEl.innerHTML = fr < -0.00005 ? '<span class="up">空头付费(利多)</span>' : fr > 0.00025 ? '<span class="down">多头过热</span>' : '<span class="neutral">健康中性</span>';
+  frEl.innerHTML = !Number.isFinite(fr) ? '<span>暂无数据</span>' : fr < -0.00005 ? '<span class="up">空头付费(利多)</span>' : fr > 0.00025 ? '<span class="down">多头过热</span>' : '<span class="neutral">健康中性</span>';
 
   const cs = state.candles[state.symbol]['1H'] || [];
-  if (cs.length < 30) return;
+  if (!MobileNowPrice.freshCandle(cs,'1H')) {
+    document.getElementById('sumTech').textContent='暂无数据';
+    document.getElementById('techLights').textContent='暂未取得有效的 1 小时 K 线';
+    return;
+  }
   const closes = cs.map(c => c.close);
   const i = closes.length - 1;
   const e8 = ema(closes, 8), e21 = ema(closes, 21), e50 = ema(closes, 50);
@@ -442,7 +465,7 @@ function updateSummaryAndGauges() {
 function renderSignals() {
   state.cards = TFS.map(t => buildCard(state.symbol, t, state.candles[state.symbol][t.id] || [])).filter(Boolean);
   const el = document.getElementById('sigList');
-  if (!state.cards.length) return;
+  if (!state.cards.length) { el.innerHTML='<div class="panel">暂未取得最新行情和 K 线，不显示旧点位。</div>'; return; }
   el.innerHTML = state.cards.map(c => {
     const cardCls = c.dir === 'LONG' ? 'long' : c.dir === 'SHORT' ? 'short' : '';
     const dCls = c.dir === 'LONG' ? 'dir-long' : c.dir === 'SHORT' ? 'dir-short' : 'dir-wait';
@@ -539,66 +562,114 @@ function drawKline() {
   }
 }
 
+
 async function fetchJson(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('net');
-  return res.json();
+  const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(6500)});
+  if(!res.ok)throw Error('行情接口请求失败');
+  const json=await res.json();
+  if(json.code!==undefined&&String(json.code)!=='0')throw Error('行情接口暂不可用');
+  return json;
 }
-
-async function loadTickersAndMacro() {
-  try {
-    const [b, e, fb, fe] = await Promise.all([
-      fetchJson(`${OKX}/api/v5/market/ticker?instId=${INST.BTC}`),
-      fetchJson(`${OKX}/api/v5/market/ticker?instId=${INST.ETH}`),
-      fetchJson(`${OKX}/api/v5/public/funding-rate?instId=${INST.BTC}`),
-      fetchJson(`${OKX}/api/v5/public/funding-rate?instId=${INST.ETH}`)
-    ]);
-    [['BTC', b], ['ETH', e]].forEach(([s, j]) => {
-      const row = j?.data?.[0]; if (!row) return;
-      const last = Number(row.last), open = Number(row.open24h || last);
-      const chg = open > 0 ? ((last - open) / open) * 100 : 0;
-      state.tickers[s] = { last, chg };
-      const pEl = document.getElementById(s === 'BTC' ? 'btcPrice' : 'ethPrice');
-      const cEl = document.getElementById(s === 'BTC' ? 'btcChg' : 'ethChg');
-      pEl.textContent = '$' + fmt(last, s);
-      cEl.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
-      cEl.className = 'tabnum ' + (chg >= 0 ? 'up' : 'down');
-    });
-    if (fb?.data?.[0]) state.funding.BTC = Number(fb.data[0].fundingRate || 0);
-    if (fe?.data?.[0]) state.funding.ETH = Number(fe.data[0].fundingRate || 0);
-    document.getElementById('liveStatus').textContent = '欧易实时在线';
-  } catch {
-    document.getElementById('liveStatus').textContent = '重试连接中...';
+const finite=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+const okxRow=async(path)=>{
+  try{return (await fetchJson(OKX+path)).data?.[0]??null;}catch{return null}
+};
+async function loadQuote(sym) {
+  const row=await okxRow('/api/v5/market/ticker?instId='+INST[sym]);
+  if(!row||row.instId!==INST[sym])return null;
+  const last=finite(row.last),marketQuoteAt=finite(row.ts),open=finite(row.open24h);
+  const ticker={symbol:sym,last,marketQuoteAt,chg:open>0?(last-open)/open*100:0};
+  return MobileNowPrice.freshQuote(ticker)?ticker:null;
+}
+async function loadFunding(sym) {
+  const row=await okxRow('/api/v5/public/funding-rate?instId='+INST[sym]);
+  return row?.instId===INST[sym]?finite(row.fundingRate):null;
+}
+async function loadLongShort(sym) {
+  const row=await okxRow('/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy='+sym+'&period=1H');
+  const t=finite(row?.[0]), ratio=finite(row?.[1]), now=Date.now();
+  return t&&t<=now+5000&&now-t<=7200000&&ratio>0?ratio:null;
+}
+async function loadFear(){
+  try{
+    const r=(await fetchJson('https://api.alternative.me/fng/?limit=1')).data?.[0];
+    const v=finite(r?.value), t=finite(r?.timestamp)*1000,now=Date.now();
+    if(v===null||v<0||v>100||t>now+5000||now-t>172800000)return null;
+    return { value:v,labelCn:v<=20?'极度恐慌':v<=40?'恐慌偏弱':v<=60?'中性观望':v<=78?'市场贪婪':'极度贪婪' };
+  }catch{return null}
+}
+function showQuotes() {
+  for(const s of ['BTC','ETH']){
+    const o=state.tickers[s],q=MobileNowPrice.freshQuote(o)?o:null,id=s.toLowerCase();
+    const t=document.getElementById(id+'Chg');
+    document.getElementById(id+'Price').textContent=q?'$'+fmt(q.last,s):'--';
+    t.textContent=q?(q.chg>=0?'+':'')+q.chg.toFixed(2)+'%':'--';
+    t.className='tabnum '+(q?(q.chg>=0?'up':'down'):'neutral');
   }
-  try {
-    const f = await fetchJson('https://api.alternative.me/fng/?limit=1');
-    const v = Number(f?.data?.[0]?.value ?? 50);
-    const lbl = v <= 20 ? '极度恐慌' : v <= 40 ? '恐慌偏弱' : v <= 60 ? '中性观望' : v <= 78 ? '市场贪婪' : '极度贪婪';
-    state.fng = { value: v, labelCn: lbl };
-  } catch {}
+  document.getElementById('liveStatus').textContent=MobileNowPrice.freshQuote(state.tickers[state.symbol])?'欧易实时在线':'行情暂不可用';
 }
-
+async function refreshTop() {
+  const [btc,eth]=await Promise.all([loadQuote('BTC'),loadQuote('ETH')]);
+  for(const [s,t] of [['BTC',btc],['ETH',eth]]){
+    if(!t){if(!MobileNowPrice.freshQuote(state.tickers[s]))state.tickers[s]=null}
+    else if(!state.tickers[s]||t.marketQuoteAt>=state.tickers[s].marketQuoteAt)state.tickers[s]=t;
+  }
+  showQuotes();
+}
 async function loadCandlesFor(sym) {
-  await Promise.all(TFS.map(async t => {
-    try {
-      const j = await fetchJson(`${OKX}/api/v5/market/candles?instId=${INST[sym]}&bar=${t.id}&limit=100`);
-      if (j?.data?.length) {
-        state.candles[sym][t.id] = j.data.map(r => ({
-          ts: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
-        })).reverse();
+  const pairs=await Promise.all(TFS.map(async t=>{
+    try{
+      const j=await fetchJson(OKX+'/api/v5/market/candles?instId='+INST[sym]+'&bar='+t.id+'&limit=100');
+      const unique=new Map();
+      for(const r of j.data??[]){
+        if(!Array.isArray(r))continue;
+        const [ts,open,high,low,close,volume]=r.slice(0,6).map(finite);
+        if([ts,open,high,low,close].some(x=>!x||x<=0)||volume===null||volume<0||high<Math.max(open,close)||low>Math.min(open,close)||ts>Date.now()+5000)continue;
+        unique.set(ts,{ts,open,high,low,close,volume,confirmed:String(r[8])==='1'});
       }
-    } catch {}
+      const rows=[...unique.values()].sort((a,b)=>a.ts-b.ts);
+      return [t.id,MobileNowPrice.freshCandle(rows,t.id)?rows:[]];
+    }catch{return [t.id,[]]}
   }));
+  return Object.fromEntries(pairs);
 }
-
-async function refreshAllAndGenerate() {
-  const btn = document.getElementById('genBtn');
-  btn.textContent = '计算中...';
-  await Promise.all([loadTickersAndMacro(), loadCandlesFor(state.symbol)]);
-  updateSummaryAndGauges();
-  renderSignals();
-  drawKline();
-  btn.textContent = '⚡ 一键生成策略';
+function renderNow(){
+  document.getElementById('nowLeverage').textContent=state.leverage+'x';
+  const el=document.getElementById('nowResult'); el.dataset.status=state.lockMode;
+  if(!state.locked){el.textContent=state.lastNotice||'点上方「一键生成策略」，用当次欧易报价计算方向、止损与止盈。';return}
+  const {ticker,candles,macroInputs,capturedAt}=state.locked;
+  const r=MobileNowPrice.snapshot({symbol:state.symbol,leverage:state.leverage,ticker,candles,macroInputs,now:capturedAt});
+  if(ticker&&!MobileNowPrice.freshQuote(ticker)){el.dataset.status='EXPIRED';el.textContent='本次报价已超过 30 秒。请重新生成，不沿用旧点位。';return}
+  el.dataset.status=r.status;el.dataset.source=r.source||'';
+  const q=r.quotedAt?new Date(r.quotedAt).toLocaleTimeString('zh-CN',{hour12:false}):'';
+  const quote=r.price?'<div class="now-price tabnum">'+state.symbol+' '+fmt(r.price,state.symbol)+'</div><p class="now-meta">欧易报价时间 '+q+'（本地时间）</p>':'';
+  if(r.status!=='READY'){el.innerHTML=quote+'<p class="now-meta">'+r.reason+'</p>';return}
+  const values=[['方向',r.direction==='LONG'?'偏多':'偏空'],['止损',fmt(r.stopLoss,state.symbol)],...r.takeProfits.map(x=>[x.label,fmt(x.price,state.symbol)])];
+  el.innerHTML=quote+'<div class="now-values">'+values.map(([k,v])=>'<div class="cell"><div class="cell-l">'+k+'</div><strong class="cell-v tabnum">'+v+'</strong></div>').join('')+'</div><p class="now-meta">'+r.reason+'</p><p class="now-meta">内置 '+r.strategyCount+' 套规则 · '+r.vote.measured+' 个周期有数据'+(r.skipped?' · 宏观衍生品模型缺数据，不计票':' · 宏观模型仅计公开恐慌指数、费率、多空比')+'</p>';
+}
+function clearLocked(message,mode='empty'){
+  state.locked=null;state.lastNotice=message;state.lockMode=mode;
+  clearTimeout(state.lockTimer);renderNow();
+}
+async function refreshAllAndGenerate(capture=true) {
+  const seq=++state.requestSeq, sym=state.symbol, btn=document.getElementById('genBtn');
+  btn.disabled=true;btn.textContent='取数中…';
+  if(capture)clearLocked('正在获取欧易行情和 K 线…','LOADING');
+  try {
+    const [candles,funding,longShort,fng]=await Promise.all([loadCandlesFor(sym),loadFunding(sym),loadLongShort(sym),loadFear()]);
+    if(seq!==state.requestSeq)return;
+    const ticker=await loadQuote(sym); // Sample just after the parallel fetch; no poll or old quote substitutes.
+    if(seq!==state.requestSeq)return;
+    state.candles[sym]=candles;state.tickers[sym]=ticker;state.funding[sym]=funding;state.fng=fng??{value:null,labelCn:'暂无数据'};
+    if(capture){
+      state.locked={ticker:ticker?{...ticker,fundingRate:funding,longShortRatio:longShort}:null,candles,macroInputs:{fng:fng?.value},capturedAt:Date.now()};
+      state.lockMode='captured';
+      if(ticker)state.lockTimer=setTimeout(renderNow,Math.max(0,ticker.marketQuoteAt+30001-Date.now()));
+    }
+    showQuotes();updateSummaryAndGauges();renderNow();renderSignals();drawKline();
+  }catch {
+    if(seq===state.requestSeq)clearLocked('暂未取得可用数据，请稍后重试。','NO_DATA');
+  }finally {if(seq===state.requestSeq){btn.disabled=false;btn.textContent='⚡ 一键生成策略'}}
 }
 
 function setLev(v) {
@@ -612,15 +683,18 @@ function setLev(v) {
     ch.className = 'lev-chip' + (match ? (' active' + (state.leverage >= 50 ? ' high' : '')) : '');
   });
   document.getElementById('riskHint').textContent = getProfile(state.leverage).mode;
+  renderNow();
   renderSignals();
   drawKline();
 }
 
 function switchSymbol(sym) {
+  if (state.symbol===sym)return;
   state.symbol = sym;
+  clearLocked('已切换币种。点「一键生成策略」获取新点位。');
   document.getElementById('btnBTC').classList.toggle('active', sym === 'BTC');
   document.getElementById('btnETH').classList.toggle('active', sym === 'ETH');
-  void refreshAllAndGenerate();
+  void refreshAllAndGenerate(false);
 }
 
 function switchTab(tab) {
@@ -649,14 +723,22 @@ function copyCard(e, tf) {
 
 function renderTfTabs() {
   document.getElementById('tfTabs').innerHTML = TFS.map(t =>
-    `<button class="tf-tab ${t.id === state.chartTf ? 'active' : ''}" onclick="state.chartTf='${t.id}';renderTfTabs();drawKline();">${t.label}</button>`
+    `<button class="tf-tab ${t.id === state.chartTf ? 'active' : ''}" onclick="state.chartTf='${t.id}';renderTfTabs();drawKline();">${t.label.replaceAll(' ','')}</button>`
   ).join('');
 }
 
 renderTfTabs();
-void refreshAllAndGenerate();
-setInterval(() => { void loadTickersAndMacro().then(() => { updateSummaryAndGauges(); }); }, 8000);
-setInterval(() => { void loadCandlesFor(state.symbol).then(() => { renderSignals(); drawKline(); }); }, 30000);
+void refreshAllAndGenerate(false);
+void refreshTop();
+setInterval(()=>{void refreshTop().then(()=>{renderSignals();renderNow()});},8000);
+setInterval(()=>{
+  const sym=state.symbol, id=state.requestSeq;
+  if(document.getElementById('genBtn').disabled)return;
+  void loadCandlesFor(sym).then(cs=>{
+    if(id!==state.requestSeq||sym!==state.symbol)return;
+    state.candles[sym]=cs;renderSignals();drawKline();updateSummaryAndGauges();
+  });
+},30000);
 </script>
 </body>
 </html>
