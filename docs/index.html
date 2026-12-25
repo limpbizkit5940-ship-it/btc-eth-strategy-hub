@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BTC / ETH 策略工作台 · 手机极速版</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --card2: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #f43f5e;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0 0 72px;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+    }
+    .tabnum { font-variant-numeric: tabular-nums; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(9, 13, 22, 0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 10px 12px;
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .brand { font-size: 14px; font-weight: 800; letter-spacing: 0.2px; }
+    .live-pill {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3);
+    }
+    .sym-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sym-btn {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; color: var(--text); text-align: left; cursor: pointer;
+    }
+    .sym-btn.active { border-color: rgba(34,211,238,0.7); background: rgba(34,211,238,0.08); }
+    .sym-top { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .sym-price { font-size: 16px; font-weight: 800; margin-top: 2px; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .neutral { color: var(--amber); }
+
+    main { max-width: 640px; margin: 0 auto; padding: 10px 12px; }
+    .summary-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px;
+      text-align: center; margin-bottom: 10px;
+    }
+    .sum-item { background: var(--card2); border-radius: 8px; padding: 6px 4px; }
+    .sum-label { font-size: 10px; color: var(--muted); }
+    .sum-val { font-size: 12px; font-weight: 800; margin-top: 2px; }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      margin-bottom: 10px;
+    }
+    .ctrl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .lev-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .lev-badge {
+      padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 800;
+      background: rgba(34,211,238,0.16); color: #67e8f9;
+    }
+    .lev-badge.high { background: rgba(244,63,94,0.2); color: #fda4af; }
+    .gen-btn {
+      border: none; border-radius: 9px; padding: 7px 14px; font-size: 12px; font-weight: 800;
+      color: #090d16; background: linear-gradient(90deg, #10b981, #22d3ee); cursor: pointer;
+    }
+    .gen-btn:active { transform: scale(0.98); }
+    .lev-row { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+    .lev-chip {
+      border: 1px solid var(--border); background: var(--card2); color: var(--muted);
+      border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .lev-chip.active { border-color: var(--cyan); color: #cffafe; background: rgba(34,211,238,0.16); }
+    .lev-chip.active.high { border-color: var(--red); color: #fecdd3; background: rgba(244,63,94,0.2); }
+    input[type="range"] { flex: 1; accent-color: var(--cyan); min-width: 70px; }
+    .hint { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+
+    .sig-list { display: flex; flex-direction: column; gap: 7px; }
+    .sig-card {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 9px;
+      cursor: pointer;
+    }
+    .sig-card.long { border-color: rgba(16,185,129,0.38); }
+    .sig-card.short { border-color: rgba(244,63,94,0.38); }
+    .sig-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .sig-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .tf-name { font-size: 12px; font-weight: 800; }
+    .dir-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+    .dir-long { background: var(--green); color: #052e16; }
+    .dir-short { background: var(--red); color: #fff; }
+    .dir-wait { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .conf { font-size: 10px; color: var(--muted); }
+    .copy-btn {
+      font-size: 10px; background: #1e293b; color: #cbd5e1; border: none; border-radius: 5px;
+      padding: 2px 7px; cursor: pointer;
+    }
+    .sig-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+    .cell { background: rgba(9,13,22,0.75); border-radius: 6px; padding: 4px 5px; }
+    .cell-sl { background: rgba(244,63,94,0.09); }
+    .cell-tp { background: rgba(16,185,129,0.09); }
+    .cell-l { font-size: 9px; color: var(--muted); }
+    .cell-v { font-size: 11px; font-weight: 800; margin-top: 1px; }
+    .sig-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 5px; }
+
+    .tf-tabs { display: flex; gap: 4px; margin-bottom: 8px; overflow-x: auto; }
+    .tf-tab {
+      border: 1px solid var(--border); background: var(--card2); color: var(--muted);
+      border-radius: 7px; padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .tf-tab.active { border-color: var(--cyan); color: #cffafe; background: rgba(34,211,238,0.16); }
+    .kline-wrap { position: relative; width: 100%; height: 320px; border-radius: 8px; overflow: hidden; background: #0c1220; border: 1px solid var(--border); }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .gauge-box { text-align: center; padding: 6px 0; }
+    .gauge-title { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .gauge-val { font-size: 18px; font-weight: 800; }
+    .lights { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
+    .light {
+      font-size: 10px; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--card2); display: flex; align-items: center; gap: 5px;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+    nav.bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: grid; grid-template-columns: 1fr 1fr;
+      background: rgba(11,17,32,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border); padding: 6px 10px; gap: 8px;
+    }
+    .nav-btn {
+      border: none; border-radius: 9px; padding: 8px; font-size: 12px; font-weight: 800;
+      background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .nav-btn.active { background: rgba(34,211,238,0.16); color: #67e8f9; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-row">
+      <div class="brand">BTC / ETH 策略工作台</div>
+      <span class="live-pill" id="liveStatus">欧易实时连接中...</span>
+    </div>
+    <div class="sym-row">
+      <button class="sym-btn active" id="btnBTC" onclick="switchSymbol('BTC')">
+        <div class="sym-top"><span>BTC 永续</span><span id="btcChg" class="tabnum">--</span></div>
+        <div class="sym-price tabnum" id="btcPrice">$--</div>
+      </button>
+      <button class="sym-btn" id="btnETH" onclick="switchSymbol('ETH')">
+        <div class="sym-top"><span>ETH 永续</span><span id="ethChg" class="tabnum">--</span></div>
+        <div class="sym-price tabnum" id="ethPrice">$--</div>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 顶部极简三指标结论胶囊 -->
+    <div class="summary-strip">
+      <div class="sum-item">
+        <div class="sum-label">恐慌程度</div>
+        <div class="sum-val" id="sumFng">--</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">技术综合</div>
+        <div class="sum-val" id="sumTech">--</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">资金费率</div>
+        <div class="sum-val" id="sumFunding">--</div>
+      </div>
+    </div>
+
+    <!-- 页面 1：一键策略 -->
+    <section id="tabStrategy">
+      <div class="panel">
+        <div class="ctrl-top">
+          <div class="lev-title">
+            <span>杠杆倍数</span>
+            <span class="lev-badge tabnum" id="levBadge">10x</span>
+          </div>
+          <button class="gen-btn" id="genBtn" onclick="refreshAllAndGenerate()">⚡ 一键生成策略</button>
+        </div>
+        <div class="lev-row">
+          <button class="lev-chip" data-lev="5" onclick="setLev(5)">5x</button>
+          <button class="lev-chip active" data-lev="10" onclick="setLev(10)">10x</button>
+          <button class="lev-chip" data-lev="20" onclick="setLev(20)">20x</button>
+          <button class="lev-chip" data-lev="50" onclick="setLev(50)">50x</button>
+          <button class="lev-chip" data-lev="100" onclick="setLev(100)">100x</button>
+          <input type="range" id="levRange" min="1" max="100" value="10" oninput="setLev(Number(this.value))" />
+        </div>
+        <div class="hint">
+          <span id="riskHint">中倍顺势模式 · 自动匹配止损与三段止盈</span>
+          <span class="tabnum" id="genTime">--</span>
+        </div>
+      </div>
+
+      <div class="sig-list" id="sigList">
+        <div class="panel" style="text-align:center;color:var(--muted);">正在从欧易拉取最新实时 K 线并计算 6 周期策略...</div>
+      </div>
+    </section>
+
+    <!-- 页面 2：实时 K 线 + 仪表盘 -->
+    <section id="tabKline" class="hidden">
+      <div class="panel">
+        <div class="tf-tabs" id="tfTabs"></div>
+        <div class="kline-wrap">
+          <canvas id="klineCanvas"></canvas>
+        </div>
+        <div class="hint" id="klineHint">
+          <span>黄线 EMA7 · 蓝线 EMA25 · 点任意策略可叠加进场/止损/止盈线</span>
+        </div>
+      </div>
+
+      <div class="panel gauge-box">
+        <div class="gauge-title">全网恐慌与贪婪程度表</div>
+        <svg viewBox="0 0 220 122" style="width:190px;height:104px;">
+          <defs>
+            <linearGradient id="fg" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f43f5e"/>
+              <stop offset="50%" stop-color="#eab308"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+          </defs>
+          <path d="M 22 106 A 88 88 0 0 1 198 106" fill="none" stroke="#1e293b" stroke-width="15" stroke-linecap="round"/>
+          <path d="M 22 106 A 88 88 0 0 1 198 106" fill="none" stroke="url(#fg)" stroke-width="15" stroke-linecap="round"/>
+          <g id="fngNeedle" transform="translate(110,106) rotate(0)">
+            <polygon points="-3.5,0 3.5,0 0,-70" fill="#f8fafc"/>
+            <circle cx="0" cy="0" r="6" fill="#0f172a" stroke="#f8fafc" stroke-width="2.5"/>
+          </g>
+        </svg>
+        <div class="gauge-val" id="fngDetail">--</div>
+      </div>
+
+      <div class="panel">
+        <div class="gauge-title" style="text-align:center;">常用技术指标红绿灯（1H 综合）</div>
+        <div class="lights" id="techLights"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="navStrategy" onclick="switchTab('strategy')">⚡ 一键策略</button>
+    <button class="nav-btn" id="navKline" onclick="switchTab('kline')">📈 实时K线 / 仪表</button>
+  </nav>
+
+<script>
+const TFS = [
+  { id: '5m', label: '5 分钟' },
+  { id: '15m', label: '15 分钟' },
+  { id: '30m', label: '30 分钟' },
+  { id: '1H', label: '1 小时' },
+  { id: '4H', label: '4 小时' },
+  { id: '1D', label: '1 天' }
+];
+const OKX = 'https://www.okx.com';
+const INST = { BTC: 'BTC-USDT-SWAP', ETH: 'ETH-USDT-SWAP' };
+
+let state = {
+  symbol: 'BTC',
+  leverage: 10,
+  chartTf: '15m',
+  tickers: { BTC: null, ETH: null },
+  funding: { BTC: 0, ETH: 0 },
+  candles: { BTC: {}, ETH: {} },
+  fng: { value: 50, labelCn: '中性观望' },
+  cards: []
+};
+
+function fmt(v, sym = state.symbol) {
+  if (!Number.isFinite(v) || v <= 0) return '--';
+  return v.toLocaleString('en-US', {
+    minimumFractionDigits: sym === 'BTC' ? 1 : 2,
+    maximumFractionDigits: sym === 'BTC' ? 1 : 2
+  });
+}
+
+function ema(arr, p) {
+  const out = [];
+  if (!arr.length) return out;
+  const k = 2 / (p + 1);
+  let prev = arr[0];
+  out.push(prev);
+  for (let i = 1; i < arr.length; i++) {
+    prev = arr[i] * k + prev * (1 - k);
+    out.push(prev);
+  }
+  return out;
+}
+
+function rsi(arr, p = 14) {
+  const out = new Array(arr.length).fill(50);
+  if (arr.length <= p) return out;
+  let ag = 0, al = 0;
+  for (let i = 1; i <= p; i++) {
+    const d = arr[i] - arr[i - 1];
+    if (d >= 0) ag += d; else al -= d;
+  }
+  ag /= p; al /= p;
+  out[p] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  for (let i = p + 1; i < arr.length; i++) {
+    const d = arr[i] - arr[i - 1];
+    ag = (ag * (p - 1) + (d > 0 ? d : 0)) / p;
+    al = (al * (p - 1) + (d < 0 ? -d : 0)) / p;
+    out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  return out;
+}
+
+function atr(cs, p = 14) {
+  const tr = cs.map((c, i) => i === 0 ? c.high - c.low : Math.max(c.high - c.low, Math.abs(c.high - cs[i - 1].close), Math.abs(c.low - cs[i - 1].close)));
+  const out = [];
+  let sum = 0;
+  for (let i = 0; i < tr.length; i++) {
+    if (i < p) { sum += tr[i]; out.push(sum / (i + 1)); }
+    else out.push((out[i - 1] * (p - 1) + tr[i]) / p);
+  }
+  return out;
+}
+
+function bb(closes, p = 20, m = 2) {
+  const mid = [], up = [], low = [];
+  for (let i = 0; i < closes.length; i++) {
+    const s = Math.max(0, i - p + 1);
+    const slice = closes.slice(s, i + 1);
+    const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+    const std = Math.sqrt(slice.reduce((a, b) => a + (b - mean) ** 2, 0) / slice.length);
+    mid.push(mean); up.push(mean + m * std); low.push(mean - m * std);
+  }
+  return { mid, up, low };
+}
+
+function getProfile(lev) {
+  if (lev <= 5) return { mode: '低倍稳健波段 · 宽止损拿大趋势', maxRatio: 0.35, atrMult: 2.0, pb: 0.15, rr: [1.6, 2.8, 4.2], pos: Math.max(12, Math.round(25 - lev * 2)) };
+  if (lev <= 20) return { mode: '中倍顺势模式 · 自动匹配止损与三段止盈', maxRatio: 0.45, atrMult: 1.35, pb: 0.22, rr: [1.5, 2.4, 3.6], pos: Math.max(6, Math.round(15 - lev * 0.4)) };
+  if (lev <= 50) return { mode: '高倍风控模式 · 止损压至强平安全线内', maxRatio: 0.48, atrMult: 0.85, pb: 0.3, rr: [1.4, 2.1, 3.0], pos: Math.max(2, Math.round(7 - lev * 0.08)) };
+  return { mode: `${lev}x 超高杠杆狙击 · 反向${(92/lev).toFixed(2)}%近强平，务必轻仓`, maxRatio: 0.44, atrMult: 0.5, pb: 0.35, rr: [1.3, 1.9, 2.6], pos: lev >= 80 ? 1 : 2 };
+}
+
+function buildCard(sym, tfObj, cs) {
+  const lev = state.leverage;
+  const pf = getProfile(lev);
+  const price = state.tickers[sym]?.last || cs[cs.length - 1]?.close || 0;
+  if (!cs || cs.length < 30 || !price) return null;
+
+  const closes = cs.map(c => c.close);
+  const e8 = ema(closes, 8), e21 = ema(closes, 21), e50 = ema(closes, 50);
+  const r = rsi(closes, 14), a = atr(cs, 14), b = bb(closes, 20, 2);
+  const e12 = ema(closes, 12), e26 = ema(closes, 26);
+  const macdLine = e12.map((v, i) => v - e26[i]);
+  const sigLine = ema(macdLine, 9);
+  const i = cs.length - 1;
+  const hist = macdLine[i] - sigLine[i];
+  const atrVal = Math.max(a[i] || price * 0.004, price * 0.0012);
+
+  let score = 0;
+  if (e8[i] > e21[i]) score += 22; else score -= 22;
+  if (e21[i] > e50[i]) score += 16; else score -= 16;
+  if (hist > 0) score += 16; else score -= 16;
+  if (r[i] < 35) score += 18; else if (r[i] > 65) score -= 18;
+  else if (r[i] > 52) score += 8; else if (r[i] < 48) score -= 8;
+  if (price <= b.low[i] * 1.005) score += 14;
+  else if (price >= b.up[i] * 0.995) score -= 14;
+  if (state.fng.value <= 20) score -= 6;
+  else if (state.fng.value >= 60 && state.fng.value <= 78) score += 8;
+  if (state.funding[sym] < -0.00008) score += 8;
+  else if (state.funding[sym] > 0.00025) score -= 8;
+
+  const dir = score >= 14 ? 'LONG' : score <= -14 ? 'SHORT' : 'WAIT';
+  const dirCn = dir === 'LONG' ? '做多' : dir === 'SHORT' ? '做空' : '观望';
+  const dMath = dir === 'SHORT' ? 'SHORT' : 'LONG';
+  const conf = Math.min(92, Math.max(48, Math.round(52 + Math.abs(score) * 0.48)));
+
+  const pbDelta = Math.min(atrVal * pf.pb, price * (0.18 / Math.sqrt(lev)));
+  const entry = dMath === 'LONG' ? price - pbDelta : price + pbDelta;
+  const liqDist = Math.max(0.0035, 1 / lev - 0.005);
+  const liq = dMath === 'LONG' ? entry * (1 - liqDist) : entry * (1 + liqDist);
+  const maxSlPct = Math.max(0.0022, liqDist * pf.maxRatio);
+  const slPct = Math.max(Math.min(0.0022, maxSlPct * 0.7), Math.min((atrVal * pf.atrMult) / entry, maxSlPct));
+  const sl = dMath === 'LONG' ? entry * (1 - slPct) : entry * (1 + slPct);
+  const tps = pf.rr.map((rr, idx) => {
+    const tpPct = slPct * rr;
+    return {
+      label: `盈${idx + 1}`,
+      price: dMath === 'LONG' ? entry * (1 + tpPct) : entry * (1 - tpPct),
+      gain: (tpPct * lev * 100).toFixed(1)
+    };
+  });
+
+  return {
+    sym, tf: tfObj.id, label: tfObj.label, dir, dirCn, conf, entry, sl,
+    slPct: (slPct * 100).toFixed(2),
+    tps, liq, pos: pf.pos
+  };
+}
+
+function updateSummaryAndGauges() {
+  const f = state.fng;
+  const fCls = f.value <= 30 ? 'down' : f.value >= 65 ? 'up' : 'neutral';
+  document.getElementById('sumFng').innerHTML = `<span class="${fCls}">${f.labelCn} (${f.value})</span>`;
+  document.getElementById('fngDetail').innerHTML = `<span class="${fCls}">${f.labelCn} ${f.value}/100</span>`;
+  const deg = -90 + (Math.max(0, Math.min(100, f.value)) / 100) * 180;
+  document.getElementById('fngNeedle').setAttribute('transform', `translate(110,106) rotate(${deg})`);
+
+  const fr = state.funding[state.symbol] || 0;
+  const frEl = document.getElementById('sumFunding');
+  frEl.innerHTML = fr < -0.00005 ? '<span class="up">空头付费(利多)</span>' : fr > 0.00025 ? '<span class="down">多头过热</span>' : '<span class="neutral">健康中性</span>';
+
+  const cs = state.candles[state.symbol]['1H'] || [];
+  if (cs.length < 30) return;
+  const closes = cs.map(c => c.close);
+  const i = closes.length - 1;
+  const e8 = ema(closes, 8), e21 = ema(closes, 21), e50 = ema(closes, 50);
+  const r = rsi(closes, 14), b = bb(closes, 20, 2);
+  const e12 = ema(closes, 12), e26 = ema(closes, 26);
+  const hist = (e12[i] - e26[i]) - ema(e12.map((v, idx) => v - e26[idx]), 9)[i];
+
+  const items = [
+    { name: '均线结构', st: e8[i] > e21[i] && e21[i] > e50[i] ? 'BUY' : e8[i] < e21[i] && e21[i] < e50[i] ? 'SELL' : 'NEUTRAL', txt: e8[i] > e21[i] ? '多头排列' : '空头压制' },
+    { name: 'MACD 动能', st: hist > 0 ? 'BUY' : 'SELL', txt: hist > 0 ? '多头增强' : '空头放量' },
+    { name: 'RSI 强弱', st: r[i] < 35 ? 'BUY' : r[i] > 65 ? 'SELL' : r[i] > 52 ? 'BUY' : r[i] < 48 ? 'SELL' : 'NEUTRAL', txt: r[i] < 35 ? '超卖反弹' : r[i] > 65 ? '超买防跌' : '均衡运行' },
+    { name: '布林通道', st: closes[i] > b.mid[i] ? 'BUY' : 'SELL', txt: closes[i] > b.mid[i] ? '中轨上方' : '中轨下方' }
+  ];
+  const buys = items.filter(x => x.st === 'BUY').length;
+  const sells = items.filter(x => x.st === 'SELL').length;
+  const rating = buys >= 3 ? { t: '偏多看涨', c: 'up' } : sells >= 3 ? { t: '偏空看跌', c: 'down' } : { t: '中性震荡', c: 'neutral' };
+  document.getElementById('sumTech').innerHTML = `<span class="${rating.c}">${rating.t}</span>`;
+  document.getElementById('techLights').innerHTML = items.map(x => {
+    const col = x.st === 'BUY' ? '#10b981' : x.st === 'SELL' ? '#f43f5e' : '#f59e0b';
+    return `<div class="light"><span class="dot" style="background:${col}"></span><span>${x.name}：${x.txt}</span></div>`;
+  }).join('');
+}
+
+function renderSignals() {
+  state.cards = TFS.map(t => buildCard(state.symbol, t, state.candles[state.symbol][t.id] || [])).filter(Boolean);
+  const el = document.getElementById('sigList');
+  if (!state.cards.length) return;
+  el.innerHTML = state.cards.map(c => {
+    const cardCls = c.dir === 'LONG' ? 'long' : c.dir === 'SHORT' ? 'short' : '';
+    const dCls = c.dir === 'LONG' ? 'dir-long' : c.dir === 'SHORT' ? 'dir-short' : 'dir-wait';
+    return `
+      <div class="sig-card ${cardCls}" onclick="openTfOnChart('${c.tf}')">
+        <div class="sig-head">
+          <div class="sig-left">
+            <span class="tf-name">${c.label}</span>
+            <span class="dir-badge ${dCls}">${c.dirCn}</span>
+            <span class="conf tabnum">置信 ${c.conf}%</span>
+          </div>
+          <button class="copy-btn" onclick="copyCard(event, '${c.tf}')">复制</button>
+        </div>
+        <div class="sig-grid">
+          <div class="cell"><div class="cell-l">进场</div><div class="cell-v tabnum">${fmt(c.entry, c.sym)}</div></div>
+          <div class="cell cell-sl"><div class="cell-l">止损 -${c.slPct}%</div><div class="cell-v tabnum down">${fmt(c.sl, c.sym)}</div></div>
+          <div class="cell cell-tp"><div class="cell-l">盈1 +${c.tps[0].gain}%</div><div class="cell-v tabnum up">${fmt(c.tps[0].price, c.sym)}</div></div>
+          <div class="cell cell-tp"><div class="cell-l">盈2 +${c.tps[1].gain}%</div><div class="cell-v tabnum up">${fmt(c.tps[1].price, c.sym)}</div></div>
+        </div>
+        <div class="sig-foot tabnum">
+          <span>强平 ${fmt(c.liq, c.sym)} · 仓位≤${c.pos}%</span>
+          <span>盈3 ${fmt(c.tps[2].price, c.sym)}</span>
+        </div>
+      </div>`;
+  }).join('');
+  document.getElementById('genTime').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function drawKline() {
+  const canvas = document.getElementById('klineCanvas');
+  const wrap = canvas.parentElement;
+  const w = Math.max(280, Math.floor(wrap.clientWidth));
+  const h = Math.max(260, Math.floor(wrap.clientHeight));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr; canvas.height = h * dpr;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0c1220'; ctx.fillRect(0, 0, w, h);
+
+  const cs = (state.candles[state.symbol][state.chartTf] || []).slice(-65);
+  if (!cs.length) {
+    ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('正在拉取欧易实时 K 线...', w / 2, h / 2);
+    return;
+  }
+  const padL = 8, padR = 58, padT = 14, padB = 20;
+  const ch = h - padT - padB, cw = w - padL - padR;
+  let minP = Infinity, maxP = -Infinity;
+  cs.forEach(c => { if (c.low < minP) minP = c.low; if (c.high > maxP) maxP = c.high; });
+  const ov = state.cards.find(x => x.tf === state.chartTf && x.dir !== 'WAIT');
+  if (ov) {
+    const span = maxP - minP || 1;
+    [ov.entry, ov.sl, ov.tps[0].price].forEach(p => {
+      if (Math.abs(p - cs[cs.length - 1].close) < span * 2.2) {
+        if (p < minP) minP = p;
+        if (p > maxP) maxP = p;
+      }
+    });
+  }
+  const r = maxP - minP || 1; minP -= r * 0.06; maxP += r * 0.06;
+  const yOf = p => padT + ((maxP - p) / (maxP - minP)) * ch;
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.1)'; ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'left';
+  for (let g = 0; g <= 4; g++) {
+    const py = padT + (ch * g) / 4;
+    ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+    ctx.fillText(fmt(maxP - ((maxP - minP) * g) / 4), w - padR + 4, py + 3);
+  }
+  const step = cw / cs.length, bw = Math.max(2, Math.min(7, step * 0.65));
+  cs.forEach((c, i) => {
+    const x = padL + i * step + step / 2;
+    const col = c.close >= c.open ? '#10b981' : '#f43f5e';
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x, yOf(c.high)); ctx.lineTo(x, yOf(c.low)); ctx.stroke();
+    const t = Math.min(yOf(c.open), yOf(c.close));
+    ctx.fillRect(x - bw / 2, t, bw, Math.max(1.5, Math.abs(yOf(c.close) - yOf(c.open))));
+  });
+  const closes = cs.map(c => c.close);
+  [[ema(closes, 7), '#f59e0b'], [ema(closes, 25), '#38bdf8']].forEach(([arr, col]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
+    arr.forEach((v, i) => { const x = padL + i * step + step / 2; if (i === 0) ctx.moveTo(x, yOf(v)); else ctx.lineTo(x, yOf(v)); });
+    ctx.stroke();
+  });
+  if (ov) {
+    [[ov.entry, '#38bdf8', '进场'], [ov.sl, '#f43f5e', '止损'], [ov.tps[0].price, '#10b981', '盈1']].forEach(([p, col, lbl]) => {
+      if (p < minP || p > maxP) return;
+      const y = yOf(p);
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = col; ctx.font = 'bold 10px sans-serif'; ctx.fillText(`${lbl} ${fmt(p)}`, padL + 4, y - 3);
+    });
+  }
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('net');
+  return res.json();
+}
+
+async function loadTickersAndMacro() {
+  try {
+    const [b, e, fb, fe] = await Promise.all([
+      fetchJson(`${OKX}/api/v5/market/ticker?instId=${INST.BTC}`),
+      fetchJson(`${OKX}/api/v5/market/ticker?instId=${INST.ETH}`),
+      fetchJson(`${OKX}/api/v5/public/funding-rate?instId=${INST.BTC}`),
+      fetchJson(`${OKX}/api/v5/public/funding-rate?instId=${INST.ETH}`)
+    ]);
+    [['BTC', b], ['ETH', e]].forEach(([s, j]) => {
+      const row = j?.data?.[0]; if (!row) return;
+      const last = Number(row.last), open = Number(row.open24h || last);
+      const chg = open > 0 ? ((last - open) / open) * 100 : 0;
+      state.tickers[s] = { last, chg };
+      const pEl = document.getElementById(s === 'BTC' ? 'btcPrice' : 'ethPrice');
+      const cEl = document.getElementById(s === 'BTC' ? 'btcChg' : 'ethChg');
+      pEl.textContent = '$' + fmt(last, s);
+      cEl.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+      cEl.className = 'tabnum ' + (chg >= 0 ? 'up' : 'down');
+    });
+    if (fb?.data?.[0]) state.funding.BTC = Number(fb.data[0].fundingRate || 0);
+    if (fe?.data?.[0]) state.funding.ETH = Number(fe.data[0].fundingRate || 0);
+    document.getElementById('liveStatus').textContent = '欧易实时在线';
+  } catch {
+    document.getElementById('liveStatus').textContent = '重试连接中...';
+  }
+  try {
+    const f = await fetchJson('https://api.alternative.me/fng/?limit=1');
+    const v = Number(f?.data?.[0]?.value ?? 50);
+    const lbl = v <= 20 ? '极度恐慌' : v <= 40 ? '恐慌偏弱' : v <= 60 ? '中性观望' : v <= 78 ? '市场贪婪' : '极度贪婪';
+    state.fng = { value: v, labelCn: lbl };
+  } catch {}
+}
+
+async function loadCandlesFor(sym) {
+  await Promise.all(TFS.map(async t => {
+    try {
+      const j = await fetchJson(`${OKX}/api/v5/market/candles?instId=${INST[sym]}&bar=${t.id}&limit=100`);
+      if (j?.data?.length) {
+        state.candles[sym][t.id] = j.data.map(r => ({
+          ts: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
+        })).reverse();
+      }
+    } catch {}
+  }));
+}
+
+async function refreshAllAndGenerate() {
+  const btn = document.getElementById('genBtn');
+  btn.textContent = '计算中...';
+  await Promise.all([loadTickersAndMacro(), loadCandlesFor(state.symbol)]);
+  updateSummaryAndGauges();
+  renderSignals();
+  drawKline();
+  btn.textContent = '⚡ 一键生成策略';
+}
+
+function setLev(v) {
+  state.leverage = Math.max(1, Math.min(100, v));
+  document.getElementById('levRange').value = state.leverage;
+  const badge = document.getElementById('levBadge');
+  badge.textContent = state.leverage + 'x';
+  badge.className = 'lev-badge tabnum' + (state.leverage >= 50 ? ' high' : '');
+  document.querySelectorAll('.lev-chip').forEach(ch => {
+    const match = Number(ch.dataset.lev) === state.leverage;
+    ch.className = 'lev-chip' + (match ? (' active' + (state.leverage >= 50 ? ' high' : '')) : '');
+  });
+  document.getElementById('riskHint').textContent = getProfile(state.leverage).mode;
+  renderSignals();
+  drawKline();
+}
+
+function switchSymbol(sym) {
+  state.symbol = sym;
+  document.getElementById('btnBTC').classList.toggle('active', sym === 'BTC');
+  document.getElementById('btnETH').classList.toggle('active', sym === 'ETH');
+  void refreshAllAndGenerate();
+}
+
+function switchTab(tab) {
+  document.getElementById('tabStrategy').classList.toggle('hidden', tab !== 'strategy');
+  document.getElementById('tabKline').classList.toggle('hidden', tab !== 'kline');
+  document.getElementById('navStrategy').classList.toggle('active', tab === 'strategy');
+  document.getElementById('navKline').classList.toggle('active', tab === 'kline');
+  if (tab === 'kline') setTimeout(drawKline, 20);
+}
+
+function openTfOnChart(tf) {
+  state.chartTf = tf;
+  renderTfTabs();
+  switchTab('kline');
+}
+
+function copyCard(e, tf) {
+  e.stopPropagation();
+  const c = state.cards.find(x => x.tf === tf);
+  if (!c) return;
+  const txt = `【${c.sym} ${c.label} · ${state.leverage}x】${c.dirCn}\n进场: ${fmt(c.entry, c.sym)} | 止损: ${fmt(c.sl, c.sym)} (-${c.slPct}%)\n盈1: ${fmt(c.tps[0].price, c.sym)} | 盈2: ${fmt(c.tps[1].price, c.sym)} | 盈3: ${fmt(c.tps[2].price, c.sym)}\n强平: ${fmt(c.liq, c.sym)} | 仓位≤${c.pos}%`;
+  navigator.clipboard?.writeText(txt);
+  e.target.textContent = '已复制';
+  setTimeout(() => { e.target.textContent = '复制'; }, 1400);
+}
+
+function renderTfTabs() {
+  document.getElementById('tfTabs').innerHTML = TFS.map(t =>
+    `<button class="tf-tab ${t.id === state.chartTf ? 'active' : ''}" onclick="state.chartTf='${t.id}';renderTfTabs();drawKline();">${t.label}</button>`
+  ).join('');
+}
+
+renderTfTabs();
+void refreshAllAndGenerate();
+setInterval(() => { void loadTickersAndMacro().then(() => { updateSummaryAndGauges(); }); }, 8000);
+setInterval(() => { void loadCandlesFor(state.symbol).then(() => { renderSignals(); drawKline(); }); }, 30000);
+</script>
+</body>
+</html>
