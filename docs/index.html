@@ -142,16 +142,24 @@
     }
     .nav-btn.active { background: rgba(34,211,238,0.16); color: #67e8f9; }
     .hidden { display: none !important; }
-    .now-title { margin: 0; font-size: 17px; color:#f8fafc; }
-  .now-head {display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px}
-  .now-price {font-size:19px;font-weight:800;overflow-wrap:anywhere;color:#f8fafc }
-  .now-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
-  .now-values strong {font-size:15px;overflow-wrap:anywhere}
-  .now-meta {font-size:13px;line-height:1.45;color:#abbbc9;margin:6px 0 0}
-  .now-data {margin-top:9px}
-  #tfTabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible}
-  #tfTabs .tf-tab {min-width:0;padding:8px 1px;white-space:nowrap;font-size:12px;text-align:center}
-</style>
+    .now-title { margin: 0; font-size: 15px; font-weight: 800; color:#f8fafc; }
+    .now-head { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+    .now-head-right { display:flex; align-items:center; gap:6px; }
+    .now-price-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .now-price { font-size:19px; font-weight:800; overflow-wrap:anywhere; color:#f8fafc; }
+    .now-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+    .now-values .cell-v { font-size:14px; font-weight:800; overflow-wrap:anywhere; display:block; }
+    .now-meta { font-size:12px; line-height:1.45; color:#94a3b8; margin:6px 0 0; }
+    .now-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; padding-top:6px; border-top:1px dashed var(--border); font-size:11px; color:var(--muted); flex-wrap:wrap; }
+    .now-refresh {
+      margin-top:8px; border:1px solid rgba(34,211,238,0.45); background:rgba(34,211,238,0.12);
+      color:#67e8f9; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer;
+    }
+    .now-refresh:active { transform:scale(0.98); }
+    .now-data { margin-top:9px; }
+    #tfTabs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; overflow:visible; }
+    #tfTabs .tf-tab { min-width:0; padding:8px 1px; white-space:nowrap; font-size:12px; text-align:center; }
+  </style>
 </head>
 <body>
   <header>
@@ -389,9 +397,9 @@ function buildCard(sym, tfObj, cs) {
   if (price <= b.low[i] * 1.005) score += 14;
   else if (price >= b.up[i] * 0.995) score -= 14;
   if (Number.isFinite(state.fng.value) && state.fng.value <= 20) score -= 6;
-  else if (state.fng.value >= 60 && state.fng.value <= 78) score += 8;
-  if (state.funding[sym] < -0.00008) score += 8;
-  else if (state.funding[sym] > 0.00025) score -= 8;
+  else if (Number.isFinite(state.fng.value) && state.fng.value >= 60 && state.fng.value <= 78) score += 8;
+  if (Number.isFinite(state.funding[sym]) && state.funding[sym] < -0.00008) score += 8;
+  else if (Number.isFinite(state.funding[sym]) && state.funding[sym] > 0.00025) score -= 8;
 
   const dir = score >= 14 ? 'LONG' : score <= -14 ? 'SHORT' : 'WAIT';
   const dirCn = dir === 'LONG' ? '做多' : dir === 'SHORT' ? '做空' : '观望';
@@ -423,11 +431,18 @@ function buildCard(sym, tfObj, cs) {
 
 function updateSummaryAndGauges() {
   const f = state.fng;
-  const fCls = f.value <= 30 ? 'down' : f.value >= 65 ? 'up' : 'neutral';
-  document.getElementById('sumFng').textContent=Number.isFinite(f.value)?f.labelCn+' ('+f.value+')':'暂无数据';
-  document.getElementById('fngDetail').textContent=Number.isFinite(f.value)?f.labelCn+' '+f.value+'/100':'暂无数据';
-  const deg = -90 + (Math.max(0, Math.min(100, f.value)) / 100) * 180;
-  document.getElementById('fngNeedle').setAttribute('transform', `translate(110,106) rotate(${deg})`);
+  const hasFng = Number.isFinite(f.value);
+  const fCls = !hasFng ? '' : f.value <= 30 ? 'down' : f.value >= 65 ? 'up' : 'neutral';
+  const sumFngEl = document.getElementById('sumFng');
+  const fngDetailEl = document.getElementById('fngDetail');
+  sumFngEl.textContent = hasFng ? `${f.labelCn} (${f.value})` : '暂无数据';
+  sumFngEl.className = 'sum-val ' + fCls;
+  fngDetailEl.textContent = hasFng ? `${f.labelCn} ${f.value}/100` : '暂无数据';
+  fngDetailEl.className = 'gauge-val ' + fCls;
+  const deg = hasFng ? -90 + (Math.max(0, Math.min(100, f.value)) / 100) * 180 : 0;
+  const needle = document.getElementById('fngNeedle');
+  needle.setAttribute('transform', `translate(110,106) rotate(${deg})`);
+  needle.style.opacity = hasFng ? '1' : '0.35';
 
   const fr = state.funding[state.symbol];
   const frEl = document.getElementById('sumFunding');
@@ -564,11 +579,18 @@ function drawKline() {
 
 
 async function fetchJson(url) {
-  const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(6500)});
-  if(!res.ok)throw Error('行情接口请求失败');
-  const json=await res.json();
-  if(json.code!==undefined&&String(json.code)!=='0')throw Error('行情接口暂不可用');
-  return json;
+  const hasAbort = typeof AbortController === 'function';
+  const ctrl = hasAbort ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 6500) : null;
+  try {
+    const res = await fetch(url, { cache: 'no-store', ...(ctrl ? { signal: ctrl.signal } : {}) });
+    if (!res.ok) throw Error('行情接口请求失败');
+    const json = await res.json();
+    if (json.code !== undefined && String(json.code) !== '0') throw Error('行情接口暂不可用');
+    return json;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 const finite=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
 const okxRow=async(path)=>{
@@ -633,19 +655,87 @@ async function loadCandlesFor(sym) {
   }));
   return Object.fromEntries(pairs);
 }
+function copyTextWithFallback(txt, btn) {
+  const done = (ok) => {
+    if (!btn) return;
+    btn.textContent = ok ? '已复制' : '复制失败';
+    setTimeout(() => { btn.textContent = '复制'; }, 1400);
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(txt).then(() => done(true)).catch(() => fallbackCopy(txt, done));
+    return;
+  }
+  fallbackCopy(txt, done);
+}
+function fallbackCopy(txt, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    done(ok);
+  } catch {
+    done(false);
+  }
+}
+function copyNowCard(btn) {
+  const snap = state.lastNowSnapshot;
+  if (!snap) return;
+  const txt = `【${snap.sym} 当下价格策略 · ${snap.leverage}x】${snap.dirCn}\n进场参考: ${fmt(snap.price, snap.sym)} | 止损: ${fmt(snap.stopLoss, snap.sym)} (-${snap.slPct}%)\n${snap.takeProfits.map(x => `${x.label}: ${fmt(x.price, snap.sym)} (+${x.gain}%)`).join(' | ')}\n强平参考: ${fmt(snap.liq, snap.sym)} | 建议仓位≤${snap.pos}%`;
+  copyTextWithFallback(txt, btn);
+}
 function renderNow(){
-  document.getElementById('nowLeverage').textContent=state.leverage+'x';
-  const el=document.getElementById('nowResult'); el.dataset.status=state.lockMode;
-  if(!state.locked){el.textContent=state.lastNotice||'点上方「一键生成策略」，用当次欧易报价计算方向、止损与止盈。';return}
-  const {ticker,candles,macroInputs,capturedAt}=state.locked;
-  const r=MobileNowPrice.snapshot({symbol:state.symbol,leverage:state.leverage,ticker,candles,macroInputs,now:capturedAt});
-  if(ticker&&!MobileNowPrice.freshQuote(ticker)){el.dataset.status='EXPIRED';el.textContent='本次报价已超过 30 秒。请重新生成，不沿用旧点位。';return}
-  el.dataset.status=r.status;el.dataset.source=r.source||'';
-  const q=r.quotedAt?new Date(r.quotedAt).toLocaleTimeString('zh-CN',{hour12:false}):'';
-  const quote=r.price?'<div class="now-price tabnum">'+state.symbol+' '+fmt(r.price,state.symbol)+'</div><p class="now-meta">欧易报价时间 '+q+'（本地时间）</p>':'';
-  if(r.status!=='READY'){el.innerHTML=quote+'<p class="now-meta">'+r.reason+'</p>';return}
-  const values=[['方向',r.direction==='LONG'?'偏多':'偏空'],['止损',fmt(r.stopLoss,state.symbol)],...r.takeProfits.map(x=>[x.label,fmt(x.price,state.symbol)])];
-  el.innerHTML=quote+'<div class="now-values">'+values.map(([k,v])=>'<div class="cell"><div class="cell-l">'+k+'</div><strong class="cell-v tabnum">'+v+'</strong></div>').join('')+'</div><p class="now-meta">'+r.reason+'</p><p class="now-meta">内置 '+r.strategyCount+' 套规则 · '+r.vote.measured+' 个周期有数据'+(r.skipped?' · 宏观衍生品模型缺数据，不计票':' · 宏观模型仅计公开恐慌指数、费率、多空比')+'</p>';
+  document.getElementById('nowLeverage').textContent = state.leverage + 'x';
+  const el = document.getElementById('nowResult');
+  el.dataset.status = state.lockMode;
+  state.lastNowSnapshot = null;
+  if (!state.locked) {
+    el.innerHTML = '<p class="now-meta">' + (state.lastNotice || '点上方「一键生成策略」，用当次欧易报价计算方向、止损与止盈。') + '</p>';
+    return;
+  }
+  const { ticker, candles, macroInputs, capturedAt } = state.locked;
+  if (ticker && !MobileNowPrice.freshQuote(ticker)) {
+    el.dataset.status = 'EXPIRED';
+    el.innerHTML = '<p class="now-meta">本次报价已超过 30 秒，不沿用旧点位。</p><button type="button" class="now-refresh" onclick="refreshAllAndGenerate()">⚡ 立即重新生成</button>';
+    return;
+  }
+  const r = MobileNowPrice.snapshot({ symbol: state.symbol, leverage: state.leverage, ticker, candles, macroInputs, now: capturedAt });
+  el.dataset.status = r.status;
+  el.dataset.source = r.source || '';
+  const q = r.quotedAt ? new Date(r.quotedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';
+  const quoteHead = r.price ? `<div class="now-price-row"><span class="now-price tabnum">${state.symbol} $${fmt(r.price, state.symbol)}</span>` : '';
+  if (r.status !== 'READY') {
+    el.innerHTML = (r.price ? quoteHead + '</div><p class="now-meta">欧易报价时间 ' + q + '（本地时间）</p>' : '') + '<p class="now-meta">' + r.reason + '</p><button type="button" class="now-refresh" onclick="refreshAllAndGenerate()">⚡ 重新获取</button>';
+    return;
+  }
+  const isLong = r.direction === 'LONG';
+  const dirCn = isLong ? '偏多做多' : '偏空做空';
+  const dirCls = isLong ? 'dir-long' : 'dir-short';
+  const pf = MobileNowPrice.getLeverageProfile(state.leverage);
+  const liq = MobileNowPrice.estimateLiquidationPrice(r.price, r.direction, state.leverage, state.symbol);
+  const slPctNum = r.price > 0 ? Math.abs(r.price - r.stopLoss) / r.price * 100 : 0;
+  const slPct = slPctNum.toFixed(2);
+  const tpItems = r.takeProfits.map(x => ({
+    label: x.label,
+    price: x.price,
+    gain: Number.isFinite(x.leveragedGainPct) ? x.leveragedGainPct.toFixed(1) : ((Math.abs(x.price - r.price) / r.price) * state.leverage * 100).toFixed(1)
+  }));
+  state.lastNowSnapshot = { sym: state.symbol, leverage: state.leverage, dirCn, price: r.price, stopLoss: r.stopLoss, slPct, takeProfits: tpItems, liq, pos: pf.recommendedPositionPct };
+
+  const cardsHtml = [
+    `<div class="cell cell-sl"><div class="cell-l">止损 -${slPct}%</div><strong class="cell-v tabnum down">${fmt(r.stopLoss, state.symbol)}</strong></div>`,
+    ...tpItems.map(x => `<div class="cell cell-tp"><div class="cell-l">${x.label} +${x.gain}%</div><strong class="cell-v tabnum up">${fmt(x.price, state.symbol)}</strong></div>`)
+  ].join('');
+  el.innerHTML = `${quoteHead}<span class="dir-badge ${dirCls}">${dirCn}</span></div>` +
+    `<p class="now-meta">欧易报价 ${q}（30 秒内有效）· ${r.reason}</p>` +
+    `<div class="now-values">${cardsHtml}</div>` +
+    `<div class="now-foot tabnum"><span>强平 ${fmt(liq, state.symbol)} · 仓位≤${pf.recommendedPositionPct}%</span><button type="button" class="copy-btn" onclick="copyNowCard(this)">复制</button></div>` +
+    `<p class="now-meta">内置 ${r.strategyCount} 套规则 · ${r.vote.measured} 个周期有数据${r.skipped ? ' · 宏观衍生品模型缺数据，不计票' : ' · 宏观模型仅计公开恐慌指数、费率、多空比'}</p>`;
 }
 function clearLocked(message,mode='empty'){
   state.locked=null;state.lastNotice=message;state.lockMode=mode;
@@ -691,7 +781,9 @@ function setLev(v) {
 function switchSymbol(sym) {
   if (state.symbol===sym)return;
   state.symbol = sym;
-  clearLocked('已切换币种。点「一键生成策略」获取新点位。');
+  state.cards = [];
+  document.getElementById('sigList').innerHTML = '<div class="panel" style="text-align:center;color:var(--muted);">正在切换至 ' + sym + ' 并拉取实时 K 线...</div>';
+  clearLocked('已切换至 ' + sym + '。点「一键生成策略」获取当下价格点位。');
   document.getElementById('btnBTC').classList.toggle('active', sym === 'BTC');
   document.getElementById('btnETH').classList.toggle('active', sym === 'ETH');
   void refreshAllAndGenerate(false);
@@ -716,9 +808,7 @@ function copyCard(e, tf) {
   const c = state.cards.find(x => x.tf === tf);
   if (!c) return;
   const txt = `【${c.sym} ${c.label} · ${state.leverage}x】${c.dirCn}\n进场: ${fmt(c.entry, c.sym)} | 止损: ${fmt(c.sl, c.sym)} (-${c.slPct}%)\n盈1: ${fmt(c.tps[0].price, c.sym)} | 盈2: ${fmt(c.tps[1].price, c.sym)} | 盈3: ${fmt(c.tps[2].price, c.sym)}\n强平: ${fmt(c.liq, c.sym)} | 仓位≤${c.pos}%`;
-  navigator.clipboard?.writeText(txt);
-  e.target.textContent = '已复制';
-  setTimeout(() => { e.target.textContent = '复制'; }, 1400);
+  copyTextWithFallback(txt, e.target);
 }
 
 function renderTfTabs() {
