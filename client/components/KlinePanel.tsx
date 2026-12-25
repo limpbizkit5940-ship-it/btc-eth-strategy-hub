@@ -344,7 +344,7 @@ export const KlinePanel: React.FC<Props> = ({
 
       {/* K 线周期切换条 + 悬浮 OHLC 读数 */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+        <div className="grid w-full grid-cols-6 gap-1 sm:flex sm:w-auto sm:items-center">
           {TIMEFRAMES.map((tf) => {
             const active = tf === timeframe;
             return (
@@ -352,13 +352,15 @@ export const KlinePanel: React.FC<Props> = ({
                 key={tf}
                 type="button"
                 onClick={() => onTimeframeChange(tf)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                aria-label={TIMEFRAME_LABELS[tf]}
+                aria-pressed={active}
+                className={`cursor-pointer whitespace-nowrap rounded-lg px-0.5 py-2 text-[11px] font-bold transition sm:px-2.5 sm:py-1 ${
                   active
                     ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/50'
                     : 'bg-slate-900/70 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >
-                {TIMEFRAME_LABELS[tf]}
+                <span className="sm:hidden">{TIMEFRAME_LABELS[tf].replace(" ", "").replace("分钟", "分")}</span><span className="hidden sm:inline">{TIMEFRAME_LABELS[tf]}</span>
               </button>
             );
           })}

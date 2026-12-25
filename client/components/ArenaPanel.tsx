@@ -217,13 +217,13 @@ export const ArenaPanel: React.FC<Props> = ({
                         </td>
                         <td className="py-3 pr-3">
                           {isElim ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-400">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-400">
                               <Skull className="h-3 w-3" />
                               第 {st.eliminatedAtCycle} 轮淘汰
                             </span>
                           ) : (
-                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                              存活赛马中
+                            <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px] font-semibold text-emerald-300">
+                              <span className="sm:hidden">赛马中</span><span className="hidden sm:inline">存活赛马中</span>
                             </span>
                           )}
                         </td>

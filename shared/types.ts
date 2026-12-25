@@ -35,6 +35,7 @@ export interface TickerSnapshot {
   volCcy24h: number;
   fundingRate: number;
   nextFundingTime: number;
+  marketQuoteAt?: number | null;
   openInterestUsd: number;
   longShortRatio: number;
   updatedAt: number;
@@ -111,6 +112,7 @@ export interface StrategySignalCard {
   timeframe: Timeframe;
   timeframeLabel: string;
   direction: Direction;
+  directionBasis?: 'champion' | 'consensus' | 'bias' | 'unavailable';
   directionCn: string;
   confidence: number;
   currentPrice: number;
@@ -145,12 +147,48 @@ export interface StrategySignalCard {
   generatedAt: number;
 }
 
+export interface CurrentPriceStrategy {
+  symbol: SymbolId;
+  leverage: number;
+  status: 'READY' | 'WAIT' | 'NO_QUOTE' | 'NO_DATA';
+  directionSource?: 'CYCLE_CONSENSUS' | 'CYCLE_NET' | 'CLOSED_EMA';
+  direction: Direction;
+  price: number | null;
+  quotedAt: number | null;
+  generatedAt: number;
+  stopLoss: number | null;
+  takeProfits: TakeProfitTarget[];
+  registeredStrategies: number;
+  timeframeVotes: { long: number; short: number; wait: number };
+  reasonCn: string;
+}
+
+export interface ArenaChampionStrategy {
+  timeframe: Timeframe;
+  timeframeLabel: string;
+  strategyId: string | null;
+  strategyName: string | null;
+  status: 'READY' | 'WAIT' | 'NO_CHAMPION' | 'NO_DATA';
+  nativeDirection?: Direction;
+  directionSource?: 'CHAMPION' | 'CLOSED_TREND';
+  fallbackBasis?: string;
+  referenceEntryPrice: number | null;
+  quotedAt: number | null;
+  direction: Direction;
+  entryPrice: number | null;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  reasonCn: string;
+}
+
 export interface GeneratedBundle {
   symbol: SymbolId;
   leverage: number;
   currentPrice: number;
   overallDirection: Direction;
   overallSummaryCn: string;
+  currentPriceStrategy?: CurrentPriceStrategy;
+  arenaChampions?: ArenaChampionStrategy[];
   cards: StrategySignalCard[];
   generatedAt: number;
 }

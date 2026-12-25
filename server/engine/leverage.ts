@@ -1,5 +1,7 @@
 import {
+  ArenaChampionStrategy,
   Candle,
+  CurrentPriceStrategy,
   Direction,
   GeneratedBundle,
   MacroSnapshot,
@@ -104,6 +106,42 @@ export function estimateLiquidationPrice(
   return roundPrice(entryPrice * (1 - liqDistanceRatio), symbol);
 }
 
+function riskAtEntry(entryPrice: number, dirForMath: 'LONG' | 'SHORT', lev: number, symbol: SymbolId, atrVal: number, profile: LeverageProfile) {
+  // 强平安全约束：止损绝对不能超过 (强平距离 × maxSlToLiqRatio)
+  const liqPrice = estimateLiquidationPrice(entryPrice, dirForMath, lev, symbol);
+  const liqDistPct = Math.abs(entryPrice - liqPrice) / entryPrice;
+  const maxSafeSlPct = Math.max(0.0022, liqDistPct * profile.maxSlToLiqRatio);
+
+  // 由策略 ATR 算出的自然止损幅度
+  const naturalSlPct = (atrVal * profile.atrSlMult) / entryPrice;
+  const minSlPct = Math.min(0.0022, maxSafeSlPct * 0.7);
+  const finalSlPct = Math.max(minSlPct, Math.min(naturalSlPct, maxSafeSlPct));
+
+  const stopLoss = roundPrice(
+    dirForMath === 'LONG' ? entryPrice * (1 - finalSlPct) : entryPrice * (1 + finalSlPct),
+    symbol
+  );
+  const actualSlPct = Math.abs(entryPrice - stopLoss) / entryPrice;
+  const leveragedLossPct = Number((actualSlPct * lev * 100).toFixed(1));
+
+  const takeProfits: TakeProfitTarget[] = profile.rrTargets.map((rr, idx) => {
+    const tpPct = actualSlPct * rr;
+    const tpPrice = roundPrice(
+      dirForMath === 'LONG' ? entryPrice * (1 + tpPct) : entryPrice * (1 - tpPct),
+      symbol
+    );
+    return {
+      label: `止盈 ${idx + 1}`,
+      price: tpPrice,
+      pct: Number((tpPct * 100).toFixed(2)),
+      leveragedGainPct: Number((tpPct * lev * 100).toFixed(1)),
+      rr
+    };
+  });
+
+  return { stopLoss, stopLossPct: Number((actualSlPct * 100).toFixed(2)), leveragedLossPct, takeProfits, liquidationPrice: liqPrice };
+}
+
 /**
  * 生成单个周期在指定杠杆下的最终可下单策略卡片
  */
@@ -129,6 +167,7 @@ export function buildStrategyCard(params: {
       timeframeLabel: TIMEFRAME_LABELS[timeframe],
       direction: 'WAIT',
       directionCn: '数据同步中',
+      directionBasis: 'unavailable',
       confidence: 0,
       currentPrice,
       entryPrice: currentPrice,
@@ -218,16 +257,19 @@ export function buildStrategyCard(params: {
 
   // 决定最终方向：优先尊重冠军策略；如果冠军观望但存活精英明显一边倒（叠加宏观方向），则采用精英共识
   let finalDir: Direction = champSignal.direction;
+  let directionBasis: StrategySignalCard['directionBasis'] = finalDir === 'WAIT' ? 'unavailable' : 'champion';
   let finalReason = champSignal.reasonCn;
   let finalConf = champSignal.confidence;
 
   if (finalDir === 'WAIT') {
     const macroBoost = macro.globalScore / 40; // -2.5 .. +2.5
     if (longVotes >= 2 && longWeight + macroBoost > shortWeight * 1.35) {
+      directionBasis = 'consensus';
       finalDir = 'LONG';
       finalConf = Math.min(76, 56 + longVotes * 4);
       finalReason = `冠军策略谨慎观望，但本周期 ${longVotes} 套存活策略与宏观共振看多，建议挂单回调低吸`;
     } else if (shortVotes >= 2 && shortWeight - macroBoost > longWeight * 1.35) {
+      directionBasis = 'consensus';
       finalDir = 'SHORT';
       finalConf = Math.min(76, 56 + shortVotes * 4);
       finalReason = `冠军策略谨慎观望，但本周期 ${shortVotes} 套存活策略与宏观共振看空，建议反抽高空`;
@@ -236,10 +278,12 @@ export function buildStrategyCard(params: {
       const emaBias = pack.ema8[lastIdx] >= pack.ema21[lastIdx];
       const macroBiasBull = macro.globalScore >= 0;
       if (emaBias && macroBiasBull) {
+        directionBasis = 'bias';
         finalDir = 'LONG';
         finalConf = 54;
         finalReason = '当前处于震荡蓄势，结合均线与全局情绪偏向低多，建议挂回调位轻仓试单';
       } else if (!emaBias && !macroBiasBull) {
+        directionBasis = 'bias';
         finalDir = 'SHORT';
         finalConf = 54;
         finalReason = '当前处于震荡偏弱，结合均线与全局情绪偏向高空，建议挂反抽位轻仓试单';
@@ -272,43 +316,15 @@ export function buildStrategyCard(params: {
   const entryZoneLow = roundPrice(entryPrice - zoneHalf, symbol);
   const entryZoneHigh = roundPrice(entryPrice + zoneHalf, symbol);
 
-  // 强平安全约束：止损绝对不能超过 (强平距离 × maxSlToLiqRatio)
-  const liqPrice = estimateLiquidationPrice(entryPrice, dirForMath, lev, symbol);
-  const liqDistPct = Math.abs(entryPrice - liqPrice) / entryPrice;
-  const maxSafeSlPct = Math.max(0.0022, liqDistPct * profile.maxSlToLiqRatio);
-
-  // 由策略 ATR 算出的自然止损幅度
-  const naturalSlPct = (atrVal * profile.atrSlMult) / entryPrice;
-  const minSlPct = Math.min(0.0022, maxSafeSlPct * 0.7);
-  const finalSlPct = Math.max(minSlPct, Math.min(naturalSlPct, maxSafeSlPct));
-
-  const stopLoss = roundPrice(
-    dirForMath === 'LONG' ? entryPrice * (1 - finalSlPct) : entryPrice * (1 + finalSlPct),
-    symbol
-  );
-  const actualSlPct = Math.abs(entryPrice - stopLoss) / entryPrice;
-  const leveragedLossPct = Number((actualSlPct * lev * 100).toFixed(1));
-
-  const takeProfits: TakeProfitTarget[] = profile.rrTargets.map((rr, idx) => {
-    const tpPct = actualSlPct * rr;
-    const tpPrice = roundPrice(
-      dirForMath === 'LONG' ? entryPrice * (1 + tpPct) : entryPrice * (1 - tpPct),
-      symbol
-    );
-    return {
-      label: `止盈 ${idx + 1}`,
-      price: tpPrice,
-      pct: Number((tpPct * 100).toFixed(2)),
-      leveragedGainPct: Number((tpPct * lev * 100).toFixed(1)),
-      rr
-    };
-  });
+  const { stopLoss, stopLossPct, leveragedLossPct, takeProfits, liquidationPrice } =
+    riskAtEntry(entryPrice, dirForMath, lev, symbol, atrVal, profile);
 
   return {
     symbol,
     timeframe,
     timeframeLabel: TIMEFRAME_LABELS[timeframe],
     direction: finalDir,
+    directionBasis,
     directionCn: finalDir === 'LONG' ? '做多' : finalDir === 'SHORT' ? '做空' : '观望',
     confidence: Math.round(finalConf),
     currentPrice: roundPrice(currentPrice, symbol),
@@ -316,10 +332,10 @@ export function buildStrategyCard(params: {
     entryZoneLow,
     entryZoneHigh,
     stopLoss,
-    stopLossPct: Number((actualSlPct * 100).toFixed(2)),
+    stopLossPct,
     leveragedLossPct,
     takeProfits,
-    liquidationPrice: liqPrice,
+    liquidationPrice,
     leverage: lev,
     leverageModeCn: profile.modeCn,
     recommendedPositionPct: profile.recommendedPositionPct,
@@ -344,6 +360,177 @@ export function buildStrategyCard(params: {
   };
 }
 
+const MAX_QUOTE_AGE_MS = 30_000;
+const MINUTE = 60_000;
+const TIMEFRAME_MS: Record<Timeframe, number> = { '5m': 5 * MINUTE, '15m': 15 * MINUTE, '30m': 30 * MINUTE, '1H': 60 * MINUTE, '4H': 240 * MINUTE, '1D': 1440 * MINUTE };
+
+function isFreshTicker(ticker: TickerSnapshot, now: number): boolean {
+  return Number.isFinite(ticker.last) && ticker.last > 0 &&
+    typeof ticker.marketQuoteAt === 'number' && Number.isFinite(ticker.marketQuoteAt) &&
+    now - ticker.marketQuoteAt <= MAX_QUOTE_AGE_MS && ticker.marketQuoteAt <= now + 5_000;
+}
+
+function isFreshSeries(candles: Candle[], tf: Timeframe, now: number): boolean {
+  const last = candles[candles.length - 1];
+  return candles.length >= 30 && !!last && Number.isFinite(last.ts) &&
+    last.ts <= now + 5_000 && now - last.ts <= TIMEFRAME_MS[tf] + 2 * MINUTE &&
+    [last.open, last.high, last.low, last.close].every(p => Number.isFinite(p) && p > 0);
+}
+
+function countTimeframeVotes(directions: Direction[]) {
+  return {
+    long: directions.filter(d => d === 'LONG').length,
+    short: directions.filter(d => d === 'SHORT').length,
+    wait: directions.filter(d => d === 'WAIT').length
+  };
+}
+
+function decideDirection(votes: { long: number; short: number }): Direction {
+  return votes.long >= votes.short + 2 ? 'LONG' : votes.short >= votes.long + 2 ? 'SHORT' : 'WAIT';
+}
+
+function buildCurrentPriceStrategy(params: {
+  symbol: SymbolId;
+  leverage: number;
+  ticker: TickerSnapshot;
+  candlesByTf: Record<Timeframe, Candle[]>;
+  cards: StrategySignalCard[];
+  overallDirection: Direction;
+  now: number;
+}): CurrentPriceStrategy {
+  const { symbol, leverage, ticker, candlesByTf, cards, overallDirection, now } = params;
+  const freshQuote = ticker.symbol === symbol && isFreshTicker(ticker, now);
+  const timeframeVotes = countTimeframeVotes(cards.map(c =>
+    (c.directionBasis === 'champion' || c.directionBasis === 'consensus') &&
+    isFreshSeries(candlesByTf[c.timeframe] ?? [], c.timeframe, now) ? c.direction : 'WAIT'));
+  const base: CurrentPriceStrategy = {
+    symbol, leverage, generatedAt: now,
+    status: 'NO_DATA', direction: 'WAIT', price: freshQuote ? ticker.last : null,
+    quotedAt: freshQuote ? ticker.marketQuoteAt ?? null : null,
+    stopLoss: null, takeProfits: [], registeredStrategies: STRATEGIES.length, timeframeVotes,
+    reasonCn: '目前不能给出完整点位。'
+  };
+  if (!freshQuote) return { ...base, status: 'NO_QUOTE', reasonCn: '没有 30 秒内的欧易报价，不用 K 线回填价生成点位。' };
+  const quickCandles = candlesByTf['5m'] ?? [];
+  if (!isFreshSeries(quickCandles, '5m', now)) {
+    return { ...base, status: 'NO_DATA', reasonCn: '5 分钟 K 线不足或已过期，无法计算风控点位。' };
+  }
+  const consensus = decideDirection(timeframeVotes);
+  let direction: 'LONG' | 'SHORT';
+  let directionSource: NonNullable<CurrentPriceStrategy['directionSource']>;
+  let reasonCn: string;
+  if (consensus !== 'WAIT' && consensus === overallDirection) {
+    direction = consensus;
+    directionSource = 'CYCLE_CONSENSUS';
+    reasonCn = '综合方向：' + timeframeVotes.long + ' 多 / ' + timeframeVotes.short + ' 空。';
+  } else if (timeframeVotes.long !== timeframeVotes.short) {
+    direction = timeframeVotes.long > timeframeVotes.short ? 'LONG' : 'SHORT';
+    directionSource = 'CYCLE_NET';
+    reasonCn = '有效周期净票：' + timeframeVotes.long + ' 多 / ' + timeframeVotes.short + ' 空。';
+  } else {
+    // Candle timestamps indicate the start of each bar. Avoid using the live, still-moving bar for the tie-break.
+    const closed = quickCandles.filter(bar => bar.ts + TIMEFRAME_MS['5m'] <= now);
+    if (closed.length < 30) {
+      return { ...base, status: 'NO_DATA', reasonCn: '已收盘的 5 分钟 K 线不足，暂不能给出完整点位。' };
+    }
+    const indicators = buildIndicatorPack(closed);
+    const i = closed.length - 1;
+    const quick = indicators.ema8[i], slow = indicators.ema21[i];
+    if (![quick, slow].every(x => Number.isFinite(x) && x > 0)) {
+      return { ...base, status: 'NO_DATA', reasonCn: '已收盘趋势数据不足，暂不能给出完整点位。' };
+    }
+    direction = quick >= slow ? 'LONG' : 'SHORT';
+    directionSource = 'CLOSED_EMA';
+    reasonCn = '净票持平，按已收盘 5 分钟 EMA8 ' + (quick >= slow ? '≥' : '<') + ' EMA21。';
+  }
+  const atr = buildIndicatorPack(quickCandles).atr14[quickCandles.length - 1];
+  if (!Number.isFinite(atr) || atr <= 0) {
+    return { ...base, status: 'NO_DATA', reasonCn: '有效波动数据不足，无法计算风控点位。' };
+  }
+  const entry = ticker.last;
+  const levels = riskAtEntry(entry, direction, leverage, symbol, Math.max(atr, entry * 0.0012), getLeverageProfile(leverage));
+  const isLong = direction === 'LONG';
+  if (!Number.isFinite(levels.stopLoss) || levels.stopLoss <= 0 ||
+      (isLong ? levels.stopLoss >= entry || levels.stopLoss <= levels.liquidationPrice :
+        levels.stopLoss <= entry || levels.stopLoss >= levels.liquidationPrice) ||
+      levels.takeProfits.some(p => p.price <= 0 || (isLong ? p.price <= entry : p.price >= entry))) {
+    return { ...base, status: 'NO_DATA', reasonCn: '当前价格精度或风控区间无法给出有效点位。' };
+  }
+  return {
+    ...base, status: 'READY', direction, directionSource, stopLoss: levels.stopLoss, takeProfits: levels.takeProfits,
+    reasonCn
+  };
+}
+
+export function buildArenaChampionStrategy(params: {
+  symbol: SymbolId; timeframe: Timeframe; candles: Candle[]; ticker: TickerSnapshot;
+  macro: MacroSnapshot; bucket?: TournamentBucketView; now?: number; leverage?: number;
+}): ArenaChampionStrategy {
+  const { symbol, timeframe, candles, ticker, macro, bucket, now = Date.now(), leverage = 10 } = params;
+  const fresh = ticker.symbol === symbol && isFreshTicker(ticker, now);
+  const referenceEntryPrice = fresh ? ticker.last : null;
+  const base: ArenaChampionStrategy = {
+    timeframe, timeframeLabel: TIMEFRAME_LABELS[timeframe], strategyId: null, strategyName: null,
+    status: 'NO_CHAMPION', direction: 'WAIT', entryPrice: null, stopLoss: null, takeProfit: null,
+    referenceEntryPrice, quotedAt: fresh ? ticker.marketQuoteAt ?? null : null,
+    reasonCn: '后台本周期尚未形成有效冠军。'
+  };
+  if (bucket?.symbol !== symbol || bucket.timeframe !== timeframe ||
+      (bucket.minorRound === 0 && !bucket.strategies.some(s => s.tradesCount > 0))) return base;
+  const state = bucket.strategies.find(s => s.status === 'ACTIVE' && s.strategyId === bucket.championStrategyId);
+  const strategy = state ? STRATEGY_MAP.get(state.strategyId) : undefined;
+  if (!state || !strategy) return base;
+  const named = { ...base, strategyId: state.strategyId, strategyName: state.strategyName };
+  if (referenceEntryPrice === null || !isFreshSeries(candles, timeframe, now)) {
+    return { ...named, status: 'NO_DATA', reasonCn: '报价或本周期 K 线不足或过期，暂不显示策略点位。' };
+  }
+  const signal = strategy.evaluate({ candles, pack: buildIndicatorPack(candles), index: candles.length - 1, ticker, macro });
+  if (signal.direction === 'WAIT') {
+    const duration = TIMEFRAME_MS[timeframe];
+    const closed = candles.filter(bar => bar.ts + duration <= now);
+    const i = closed.length - 1;
+    // Require a recently completed bar; a single current bar does not make old history usable.
+    if (closed.length < 30 || now - (closed[i].ts + duration) > duration + 2 * MINUTE) {
+      return { ...named, status: 'NO_DATA', nativeDirection: 'WAIT', reasonCn: '本周期已收盘 K 线不足或过期，暂不补算。' };
+    }
+    const pack = buildIndicatorPack(closed);
+    const ema8 = pack.ema8[i], ema21 = pack.ema21[i], atr = pack.atr14[i];
+    const lastClose = closed[i].close, previousClose = closed[i - 1].close;
+    if (![ema8, ema21, atr, lastClose, previousClose].every(n => Number.isFinite(n) && n > 0)) {
+      return { ...named, status: 'NO_DATA', nativeDirection: 'WAIT', reasonCn: '本周期已收盘趋势或波动数据不足，暂不补算。' };
+    }
+    const delta = ema8 - ema21, epsilon = lastClose * 1e-10;
+    const momentum = lastClose - previousClose;
+    const tied = Math.abs(delta) <= epsilon;
+    const direction: 'LONG' | 'SHORT' = (tied ? momentum : delta) >= 0 ? 'LONG' : 'SHORT';
+    const fallbackBasis = tied ?
+      (momentum === 0 ? '均线及前后收盘持平，按固定规则取多。' : '均线持平，最新两根已收盘 K 线按收盘涨跌取方向。') :
+      '已收盘 EMA8 ' + (delta > 0 ? '>' : '<') + ' EMA21。';
+    const levels = riskAtEntry(referenceEntryPrice, direction, leverage, symbol,
+      Math.max(atr, referenceEntryPrice * 0.0012), getLeverageProfile(leverage));
+    const takeProfit = levels.takeProfits[0]?.price;
+    const stopLoss = levels.stopLoss;
+    const valid = Number.isFinite(stopLoss) && Number.isFinite(takeProfit) && stopLoss > 0 && takeProfit > 0 &&
+      (direction === 'LONG' ? levels.liquidationPrice < stopLoss && stopLoss < referenceEntryPrice && referenceEntryPrice < takeProfit :
+        takeProfit < referenceEntryPrice && referenceEntryPrice < stopLoss && stopLoss < levels.liquidationPrice);
+    if (!valid) return { ...named, status: 'NO_DATA', nativeDirection: 'WAIT', reasonCn: '现价精度或风控区间不足以给出点位。' };
+    return { ...named, status: 'READY', direction, nativeDirection: 'WAIT', directionSource: 'CLOSED_TREND', fallbackBasis,
+      entryPrice: referenceEntryPrice, stopLoss, takeProfit, reasonCn: '冠军未给方向。本周期已收盘趋势补算，按当前杠杆风控计算。' };
+  }
+  const { entryPrice: entry, rawStopLoss: stop, rawTakeProfit: tp } = signal;
+  const valid = [entry, stop, tp].every(p => Number.isFinite(p) && p > 0) &&
+    (signal.direction === 'LONG' ? stop < entry && entry < tp : tp < entry && entry < stop);
+  if (!valid) return { ...named, status: 'NO_DATA', direction: signal.direction, nativeDirection: signal.direction, directionSource: 'CHAMPION', reasonCn: '冠军本次未给出有效的进场、止损和止盈组合。' };
+  // Re-anchor the champion's own price ratios, not the combined strategy's leverage profile.
+  const stopLoss = roundPrice(referenceEntryPrice * (stop / entry), symbol);
+  const takeProfit = roundPrice(referenceEntryPrice * (tp / entry), symbol);
+  const rebased = stopLoss > 0 && takeProfit > 0 &&
+    (signal.direction === 'LONG' ? stopLoss < referenceEntryPrice && referenceEntryPrice < takeProfit :
+      takeProfit < referenceEntryPrice && referenceEntryPrice < stopLoss);
+  if (!rebased) return { ...named, status: 'NO_DATA', direction: signal.direction, nativeDirection: signal.direction, directionSource: 'CHAMPION', reasonCn: '现价精度不足以保留冠军原点位比例。' };
+  return { ...named, status: 'READY', direction: signal.direction, nativeDirection: signal.direction, directionSource: 'CHAMPION', entryPrice: referenceEntryPrice, stopLoss, takeProfit, reasonCn: signal.reasonCn };
+}
+
 export function generateAllTimeframeBundle(params: {
   symbol: SymbolId;
   leverage: number;
@@ -353,6 +540,7 @@ export function generateAllTimeframeBundle(params: {
   bucketsByTf: Partial<Record<Timeframe, TournamentBucketView>>;
 }): GeneratedBundle {
   const { symbol, leverage, candlesByTf, ticker, macro, bucketsByTf } = params;
+  const now = Date.now();
   const lev = Math.max(1, Math.min(100, Math.round(leverage)));
 
   const cards = TIMEFRAMES.map((tf) =>
@@ -367,11 +555,9 @@ export function generateAllTimeframeBundle(params: {
     })
   );
 
-  const longCount = cards.filter((c) => c.direction === 'LONG').length;
-  const shortCount = cards.filter((c) => c.direction === 'SHORT').length;
-  let overallDirection: Direction = 'WAIT';
-  if (longCount >= shortCount + 2) overallDirection = 'LONG';
-  else if (shortCount >= longCount + 2) overallDirection = 'SHORT';
+  const votes = countTimeframeVotes(cards.map(c => c.direction));
+  const { long: longCount, short: shortCount } = votes;
+  const overallDirection = decideDirection(votes);
 
   const overallSummaryCn =
     overallDirection === 'LONG'
@@ -387,6 +573,10 @@ export function generateAllTimeframeBundle(params: {
     overallDirection,
     overallSummaryCn,
     cards,
-    generatedAt: Date.now()
+    currentPriceStrategy: buildCurrentPriceStrategy({ symbol, leverage: lev, ticker, candlesByTf, cards, overallDirection, now }),
+    arenaChampions: TIMEFRAMES.map(timeframe => buildArenaChampionStrategy({
+      symbol, timeframe, ticker, macro, candles: candlesByTf[timeframe] ?? [], bucket: bucketsByTf[timeframe], now, leverage: lev
+    })),
+    generatedAt: now
   };
 }

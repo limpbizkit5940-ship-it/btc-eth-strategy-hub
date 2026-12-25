@@ -165,6 +165,7 @@ export class OkxFeedService {
 
     if (!Number.isFinite(last) || last <= 0) return;
 
+    const marketQuoteAt = Number(row.ts);
     this.tickers[symbol] = {
       ...this.tickers[symbol],
       last,
@@ -173,6 +174,7 @@ export class OkxFeedService {
       low24h,
       changePct24h,
       volCcy24h,
+      marketQuoteAt: Number.isFinite(marketQuoteAt) && marketQuoteAt > 0 ? marketQuoteAt : null,
       updatedAt: Date.now()
     };
 

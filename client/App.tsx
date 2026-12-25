@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CandlestickChart, Check, Copy, Globe, Loader2, Power, Trophy, X, Zap } from 'lucide-react';
 import {
   Candle,
@@ -13,6 +13,7 @@ import { ArenaPanel } from './components/ArenaPanel';
 import { GaugesRow } from './components/GaugesRow';
 import { HeaderBar } from './components/HeaderBar';
 import { KlinePanel } from './components/KlinePanel';
+import { LiveStrategyPanel } from './components/LiveStrategyPanel';
 import { StrategyGrid } from './components/StrategyGrid';
 import {
   advanceMinorRound,
@@ -37,19 +38,29 @@ export default function App() {
   const [bundle, setBundle] = useState<GeneratedBundle | null>(null);
   const [tournament, setTournament] = useState<TournamentOverview | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [manualBundle, setManualBundle] = useState<GeneratedBundle | null>(null);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const latestGeneration = useRef(0);
 
   const [tunnelModalOpen, setTunnelModalOpen] = useState(false);
   const [tunnelLoading, setTunnelLoading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   const handleGenerate = useCallback(
-    async (sym = selectedSymbol, lev = leverage) => {
+    async (sym = selectedSymbol, lev = leverage, capture = false) => {
+      const id = ++latestGeneration.current;
       setGenerating(true);
+      setSnapshotError(false);
+      if (capture) setManualBundle(null);
       try {
         const res = await generateStrategies(sym, lev);
+        if (latestGeneration.current !== id) return;
         setBundle(res);
+        if (capture) setManualBundle(res);
+      } catch {
+        if (latestGeneration.current === id && capture) setSnapshotError(true);
       } finally {
-        setGenerating(false);
+        if (latestGeneration.current === id) setGenerating(false);
       }
     },
     [selectedSymbol, leverage]
@@ -181,7 +192,23 @@ export default function App() {
     );
   }
 
-  const activeCard = bundle?.cards.find((c) => c.timeframe === chartTimeframe) ?? null;
+  const activeBundle = bundle?.symbol === selectedSymbol && bundle.leverage === leverage ? bundle : null;
+  const activeCard = activeBundle?.cards.find((c) => c.timeframe === chartTimeframe) ?? null;
+  const capture = () => void handleGenerate(selectedSymbol, leverage, true);
+  const captured = manualBundle?.symbol === selectedSymbol ? manualBundle : null;
+  const livePanel = (
+    <LiveStrategyPanel
+      symbol={selectedSymbol}
+      leverage={leverage}
+      onLeverageChange={setLeverage}
+      snapshot={captured?.currentPriceStrategy ?? null}
+      champions={captured?.arenaChampions ?? activeBundle?.arenaChampions ?? []}
+      championsAt={captured?.generatedAt}
+      pending={generating}
+      error={snapshotError}
+      onGenerate={capture}
+    />
+  );
   const curTech = dashboard.technicals[selectedSymbol];
   const fng = dashboard.macro.fearGreed;
 
@@ -230,16 +257,17 @@ export default function App() {
               symbol={selectedSymbol}
               leverage={leverage}
               onLeverageChange={setLeverage}
-              onGenerate={() => void handleGenerate(selectedSymbol, leverage)}
+              onGenerate={capture}
               loading={generating}
-              cards={bundle?.cards ?? []}
+              cards={activeBundle?.cards ?? []}
               selectedTimeframe={chartTimeframe}
               onSelectTimeframe={(tf) => {
                 setChartTimeframe(tf);
                 setMobileTab('kline');
               }}
-              lastGeneratedAt={bundle?.generatedAt}
+              lastGeneratedAt={activeBundle?.generatedAt}
             />
+            {livePanel}
           </>
         )}
 
@@ -315,12 +343,12 @@ export default function App() {
       </nav>
 
       {/* ==================== 电脑端宽屏工作台 (>= lg) ==================== */}
-      <main className="mx-auto mt-3 hidden max-w-[1480px] space-y-3 px-4 sm:px-5 lg:block">
+      <main className="mx-auto mt-3 hidden max-w-[1720px] space-y-3 px-4 sm:px-5 lg:block">
         {activeTab === 'workbench' ? (
           <>
-            {/* 主区域：左 7 列实时 K 线与基本盘面 + 右 5 列超紧凑竖排一键策略 */}
-            <section className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="lg:col-span-7 xl:col-span-8">
+            {/* 主区域：K 线、全周期策略、当下价格与冠军策略。窄桌面时将全周期策略移到 K 线下。 */}
+            <section className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,1fr)] xl:grid-cols-[minmax(0,1.6fr)_minmax(275px,1fr)_minmax(350px,1.1fr)]">
+              <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                 <KlinePanel
                   symbol={selectedSymbol}
                   timeframe={chartTimeframe}
@@ -331,19 +359,20 @@ export default function App() {
                 />
               </div>
 
-              <div className="lg:col-span-5 xl:col-span-4">
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2 xl:col-start-2 xl:row-start-1">
                 <StrategyGrid
                   symbol={selectedSymbol}
                   leverage={leverage}
                   onLeverageChange={setLeverage}
-                  onGenerate={() => void handleGenerate(selectedSymbol, leverage)}
+                  onGenerate={capture}
                   loading={generating}
-                  cards={bundle?.cards ?? []}
+                  cards={activeBundle?.cards ?? []}
                   selectedTimeframe={chartTimeframe}
                   onSelectTimeframe={setChartTimeframe}
-                  lastGeneratedAt={bundle?.generatedAt}
+                  lastGeneratedAt={activeBundle?.generatedAt}
                 />
               </div>
+              <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 xl:col-start-3 xl:row-span-1">{livePanel}</div>
             </section>
 
             {/* 底部一排：恐慌贪婪表 + 常用技术指标表 + 全局基本面结论 */}

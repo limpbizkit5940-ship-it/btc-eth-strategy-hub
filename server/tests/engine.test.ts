@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { Candle, MacroSnapshot, TickerSnapshot } from '../../shared/types.js';
+import { Candle, Direction, MacroSnapshot, TickerSnapshot, Timeframe, TIMEFRAMES, TournamentBucketView } from '../../shared/types.js';
 import { buildIndicatorPack, computeTechnicalSummary } from '../engine/indicators.js';
-import { buildStrategyCard, estimateLiquidationPrice, getLeverageProfile } from '../engine/leverage.js';
+import { buildArenaChampionStrategy, buildStrategyCard, estimateLiquidationPrice, generateAllTimeframeBundle, getLeverageProfile } from '../engine/leverage.js';
 import { STRATEGIES } from '../engine/strategies.js';
 import { TournamentEngine } from '../engine/tournament.js';
 
@@ -171,5 +171,176 @@ test('多轮累计淘汰赛制：前 9 小轮只记黄牌不淘汰，满 10 小�
     }
   } finally {
     if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  }
+});
+
+test('手动价格快照只使用新鲜欧易报价；多空锚定原风控、净票和平票能给完整点位', () => {
+  const now = Date.now();
+  const candles = makeSyntheticCandles(170);
+  const byTimeframe = Object.fromEntries(TIMEFRAMES.map(tf => [tf, candles])) as Record<Timeframe, Candle[]>;
+  const ticker = { ...mockTicker, last: 50346, marketQuoteAt: now - 100 };
+  const all = STRATEGIES.map(strategy => strategy.evaluate);
+  const use = (direction: Direction) => STRATEGIES.forEach(s => {
+    s.evaluate = () => ({ direction, confidence: 70, entryPrice: 50000, rawStopLoss: 49000, rawTakeProfit: 52000, reasonCn: '验收模拟' });
+  });
+  const generate = (quote = ticker, data = byTimeframe) => generateAllTimeframeBundle({
+    symbol: 'BTC', leverage: 10, candlesByTf: data, ticker: quote,
+    macro: mockMacro, bucketsByTf: {}
+  });
+  try {
+    for (const direction of ['LONG', 'SHORT'] as const) {
+      use(direction);
+      const result = generate();
+      assert.equal(result.cards.length, 6);
+      const card = result.currentPriceStrategy!;
+      assert.equal(card.price, 50346);
+      assert.equal(card.quotedAt, now - 100);
+      assert.equal(card.direction, direction);
+      assert.equal(card.status, 'READY');
+      assert.equal(card.registeredStrategies, 16);
+      assert.equal(direction === 'LONG' ? card.timeframeVotes.long : card.timeframeVotes.short, 6);
+      assert.equal(card.takeProfits.length, 3);
+      const stopDistance = Math.abs(50346 - card.stopLoss!);
+      assert.ok(direction === 'LONG' ? card.stopLoss! < 50346 : card.stopLoss! > 50346);
+      assert.ok(Math.abs(Math.abs(card.takeProfits[0].price - 50346) - stopDistance * 1.5) < 0.11);
+    }
+    for (const quote of [{ ...ticker, marketQuoteAt: now - 31_000 }, { ...ticker, marketQuoteAt: undefined },
+      { ...ticker, last: 0 }, { ...ticker, marketQuoteAt: now + 10_000 }]) {
+      const card = generate(quote as typeof ticker).currentPriceStrategy!;
+      assert.equal(card.status, 'NO_QUOTE');
+      assert.equal(card.price, null);
+      assert.equal(card.stopLoss, null);
+      assert.equal(card.takeProfits.length, 0);
+    }
+    const noCandles = generate(ticker, { ...byTimeframe, '5m': [] }).currentPriceStrategy!;
+    assert.equal(noCandles.status, 'NO_DATA');
+    const staleCandles = candles.map(c => ({ ...c, ts: c.ts - 4 * 60 * 60_000 }));
+    assert.equal(generate(ticker, { ...byTimeframe, '5m': staleCandles }).currentPriceStrategy?.status, 'NO_DATA');
+    const datasets = Object.fromEntries(TIMEFRAMES.map(tf => [tf, [...candles]])) as Record<Timeframe, Candle[]>;
+    STRATEGIES.forEach(s => {
+      s.evaluate = ({ candles: current }) => ({
+        direction: current === datasets['5m'] || current === datasets['15m'] ? 'LONG' : current === datasets['30m'] ? 'SHORT' : 'WAIT',
+        confidence: 70, entryPrice: 50000, rawStopLoss: 49000, rawTakeProfit: 52000, reasonCn: '验收模拟'
+      });
+    });
+    const net = generate(ticker, datasets).currentPriceStrategy!;
+    assert.deepEqual(net.timeframeVotes, { long: 2, short: 1, wait: 3 });
+    assert.equal(net.directionSource, 'CYCLE_NET');
+    assert.equal(net.status, 'READY');
+    assert.equal(net.direction, 'LONG');
+    assert.equal(net.price, 50346);
+    assert.ok(net.stopLoss! < 50346 && net.takeProfits.every(p => p.price > 50346));
+    assert.equal(net.takeProfits.length, 3);
+    use('WAIT');
+    const quiet = generate().currentPriceStrategy!;
+    assert.deepEqual(quiet.timeframeVotes, { long: 0, short: 0, wait: 6 });
+    assert.equal(quiet.status, 'READY');
+    assert.equal(quiet.directionSource, 'CLOSED_EMA');
+    const closed = candles.filter(bar => bar.ts + 5 * 60_000 <= quiet.generatedAt);
+    const ind = buildIndicatorPack(closed);
+    const i = closed.length - 1;
+    assert.equal(quiet.direction, ind.ema8[i] >= ind.ema21[i] ? 'LONG' : 'SHORT');
+    assert.equal(quiet.price, 50346);
+    assert.equal(quiet.takeProfits.length, 3);
+  } finally {
+    STRATEGIES.forEach((s, i) => { s.evaluate = all[i]; });
+  }
+});
+
+test('六池独立读取后台第一名，区别于高杠杆重排；再次生成反映冠军更换', () => {
+  const now = Date.now();
+  const candles = makeSyntheticCandles(160);
+  const minute = 60_000;
+  const durations: Record<Timeframe, number> = { '5m':5*minute, '15m':15*minute, '30m':30*minute, '1H':60*minute, '4H':240*minute, '1D':1440*minute };
+  const byTimeframe = Object.fromEntries(TIMEFRAMES.map(tf => [tf, candles.map((x, i) => ({
+    ...x, ts: now - (candles.length - i) * durations[tf]
+  }))])) as Record<Timeframe, Candle[]>;
+  const ticker = { ...mockTicker, marketQuoteAt: now - 100 };
+  const tour = new TournamentEngine({ persistPath: path.join(os.tmpdir(), 'btc-champion-fixture-' + now + '.json') });
+  const a = STRATEGIES.find(s => s.id === 'supertrend_atr')!;
+  const b = STRATEGIES.find(s => s.id === 'nfi_multi')!;
+  const evals = [a.evaluate, b.evaluate];
+  a.evaluate = () => ({ direction: 'SHORT', confidence: 60, reasonCn: '冠军 A 的专属信号', entryPrice: 50100, rawStopLoss: 50500, rawTakeProfit: 49350 });
+  b.evaluate = () => ({ direction: 'WAIT', confidence: 50, reasonCn: '冠军 B 暂时观望', entryPrice: 51000, rawStopLoss: 49900, rawTakeProfit: 52300 });
+  const bucket = (tf: Timeframe, champion: typeof a): TournamentBucketView => {
+    const base = tour.getBucketView('BTC', tf);
+    const first = base.strategies.find(s => s.strategyId === champion.id)!;
+    const second = base.strategies.find(s => s.strategyId === (champion.id === a.id ? b.id : a.id))!;
+    return {
+      ...base, minorRound: 2, activeCount: 2, championStrategyId: first.strategyId,
+      championStrategyName: first.strategyName, championSourceRepo: first.sourceRepo,
+      strategies: [{ ...first, compositeScore: 1 }, { ...second, compositeScore: 0 }]
+    };
+  };
+  const generate = (bucketsByTf: Record<Timeframe, TournamentBucketView>, quote = ticker) => generateAllTimeframeBundle({
+    symbol: 'BTC', leverage: 50, candlesByTf: byTimeframe, ticker: quote, macro: mockMacro, bucketsByTf
+  });
+  try {
+    const buckets = Object.fromEntries(TIMEFRAMES.map((tf, i) => [tf, bucket(tf, i % 2 === 0 ? a : b)])) as Record<Timeframe, TournamentBucketView>;
+    const first = generate(buckets);
+    assert.notEqual(first.cards[0].championStrategyId, a.id);
+    const champions = first.arenaChampions!;
+    assert.deepEqual(champions.map(c => c.timeframe), TIMEFRAMES);
+    assert.deepEqual(champions.map(c => c.strategyId), [a.id, b.id, a.id, b.id, a.id, b.id]);
+    const round = (n: number) => Number(n.toFixed(1));
+    assert.deepEqual([champions[0].direction, champions[0].entryPrice, champions[0].stopLoss, champions[0].takeProfit],
+      ['SHORT', ticker.last, round(ticker.last * (50500 / 50100)), round(ticker.last * (49350 / 50100))]);
+    assert.equal(champions[0].directionSource, 'CHAMPION');
+    for (const i of [1, 3, 5]) {
+      const c = champions[i];
+      assert.equal(c.nativeDirection, 'WAIT');
+      assert.equal(c.status, 'READY');
+      assert.equal(c.directionSource, 'CLOSED_TREND');
+      assert.equal(c.entryPrice, ticker.last);
+      assert.ok(c.fallbackBasis);
+      assert.ok(c.direction === 'LONG' ? c.stopLoss! < ticker.last && c.takeProfit! > ticker.last :
+        c.direction === 'SHORT' && c.stopLoss! > ticker.last && c.takeProfit! < ticker.last);
+    }
+    const flat = byTimeframe['15m'].map(bar => ({ ...bar, open: 52000, close: 52000, low: 51900, high: 52100 }));
+    const slowLeverage = buildArenaChampionStrategy({ symbol: 'BTC', timeframe: '15m', candles: flat, ticker,
+      macro: mockMacro, leverage: 10, bucket: buckets['15m'], now });
+    const fastLeverage = buildArenaChampionStrategy({ symbol: 'BTC', timeframe: '15m', candles: flat, ticker,
+      macro: mockMacro, leverage: 100, bucket: buckets['15m'], now });
+    assert.equal(slowLeverage.direction, 'LONG');
+    assert.match(slowLeverage.fallbackBasis ?? '', /均线及前后收盘持平/);
+    assert.ok(Math.abs(fastLeverage.stopLoss! - ticker.last) < Math.abs(slowLeverage.stopLoss! - ticker.last));
+    const closedMissing = buildArenaChampionStrategy({ symbol: 'BTC', timeframe: '15m', candles: byTimeframe['15m'].slice(-30).map(bar => ({
+      ...bar, ts: bar.ts + 1000
+    })), ticker, macro: mockMacro, bucket: buckets['15m'], now });
+    assert.equal(closedMissing.status, 'NO_DATA');
+    assert.equal(closedMissing.takeProfit, null);
+    assert.ok(champions.every(row => row.referenceEntryPrice === first.currentPriceStrategy?.price
+      && row.quotedAt === first.currentPriceStrategy?.quotedAt));
+    const swapped = generate({ ...buckets, '5m': bucket('5m', b), '15m': bucket('15m', a) }).arenaChampions!;
+    assert.equal(swapped[0].strategyId, b.id);
+    assert.equal(swapped[1].strategyId, a.id);
+    assert.equal(swapped[0].referenceEntryPrice, ticker.last);
+    b.evaluate = () => ({ direction: 'LONG', confidence: 65, reasonCn: '新冠军做多', entryPrice: 50000, rawStopLoss: 49700, rawTakeProfit: 50700 });
+    const nextQuote = { ...ticker, last: 50346, marketQuoteAt: now };
+    const next = generate({ ...buckets, '5m': bucket('5m', b), '15m': bucket('15m', a) }, nextQuote);
+    assert.ok(next.arenaChampions?.every(row => row.referenceEntryPrice === 50346 && row.quotedAt === nextQuote.marketQuoteAt));
+    const newWinner = next.arenaChampions![0];
+    assert.deepEqual([newWinner.strategyId, newWinner.direction, newWinner.entryPrice, newWinner.stopLoss, newWinner.takeProfit],
+      [b.id, 'LONG', 50346, round(50346 * (49700 / 50000)), round(50346 * (50700 / 50000))]);
+    assert.ok(next.arenaChampions![1].stopLoss! > 50346 && next.arenaChampions![1].takeProfit! < 50346);
+    const noHistory = buildArenaChampionStrategy({ symbol: 'BTC', timeframe: '5m', candles: [], ticker: nextQuote,
+      macro: mockMacro, bucket: buckets['5m'], now });
+    assert.equal(noHistory.status, 'NO_DATA');
+    assert.equal(noHistory.referenceEntryPrice, 50346);
+    assert.equal(noHistory.stopLoss, null);
+    const none = generate({ ...buckets, '5m': buckets['15m'] }).arenaChampions![0];
+    assert.equal(none.status, 'NO_CHAMPION');
+    assert.equal(none.strategyId, null);
+    const cold = generate({ ...buckets, '5m': tour.getBucketView('BTC', '5m') }).arenaChampions![0];
+    assert.equal(cold.status, 'NO_CHAMPION');
+    const staleQuote = buildArenaChampionStrategy({ symbol: 'BTC', timeframe: '5m', candles, ticker: { ...ticker, marketQuoteAt: now - 40_000 },
+      macro: mockMacro, bucket: buckets['5m'], now });
+    assert.equal(staleQuote.status, 'NO_DATA');
+    assert.equal(staleQuote.strategyId, a.id);
+    assert.equal(staleQuote.takeProfit, null);
+    assert.equal(staleQuote.referenceEntryPrice, null);
+    assert.equal(staleQuote.quotedAt, null);
+  } finally {
+    [a.evaluate, b.evaluate] = evals;
   }
 });
