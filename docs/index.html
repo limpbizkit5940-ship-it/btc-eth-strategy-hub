@@ -695,6 +695,7 @@
       swappedTfs: [],
       swapTimer: null,
       arena: null,
+      wsConnected: false,
       busy: false
     };
 
@@ -1136,8 +1137,16 @@
       }
       const cur = state.tickers[state.symbol];
       const pill = document.getElementById('liveStatus');
-      pill.textContent = cur ? '● 欧易实时' : '连接欧易中...';
-      pill.className = cur ? 'live-pill' : 'live-pill warn';
+      if (state.wsConnected) {
+        pill.textContent = '● 欧易实时推送';
+        pill.className = 'live-pill';
+      } else if (cur) {
+        pill.textContent = '● 欧易轮询在线';
+        pill.className = 'live-pill';
+      } else {
+        pill.textContent = '连接欧易中...';
+        pill.className = 'live-pill warn';
+      }
 
       document.getElementById('klineSymLabel').textContent = state.symbol + '-USDT 永续';
       const lastEl = document.getElementById('klineLastPrice');
@@ -1680,14 +1689,101 @@
     canvas.addEventListener('mouseleave', () => { state.hoverCandle = null; renderOhlc(); });
     window.addEventListener('resize', drawKline);
 
+    // 连接欧易公开 WebSocket 实时推送（BTC/ETH 每秒跳价），失败自动回退 10 秒轮询
+    let lastWsPaint = 0;
+    function connectOkxWs() {
+      let ws = null;
+      let pingTimer = null;
+      const cleanup = () => {
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        state.wsConnected = false;
+        renderTopQuotes();
+      };
+      try {
+        ws = new WebSocket('wss://ws.okx.com:8443/ws/v5/public');
+      } catch {
+        setTimeout(connectOkxWs, 5000);
+        return;
+      }
+      ws.onopen = () => {
+        state.wsConnected = true;
+        renderTopQuotes();
+        ws.send(JSON.stringify({
+          op: 'subscribe',
+          args: [
+            { channel: 'tickers', instId: 'BTC-USDT-SWAP' },
+            { channel: 'tickers', instId: 'ETH-USDT-SWAP' }
+          ]
+        }));
+        pingTimer = setInterval(() => {
+          try { if (ws && ws.readyState === 1) ws.send('ping'); } catch {}
+        }, 20_000);
+      };
+      ws.onmessage = (ev) => {
+        if (ev.data === 'pong') return;
+        try {
+          const msg = JSON.parse(ev.data);
+          const row = msg && msg.arg && msg.arg.channel === 'tickers' && msg.data && msg.data[0];
+          if (!row) return;
+          const sym = row.instId === 'ETH-USDT-SWAP' ? 'ETH' : row.instId === 'BTC-USDT-SWAP' ? 'BTC' : null;
+          if (!sym) return;
+          const last = Number(row.last);
+          const open = Number(row.open24h);
+          const high = Number(row.high24h);
+          const low = Number(row.low24h);
+          const ts = Number(row.ts);
+          if (!Number.isFinite(last) || last <= 0) return;
+          state.tickers[sym] = {
+            symbol: sym,
+            instId: row.instId,
+            last,
+            open24h: Number.isFinite(open) ? open : (state.tickers[sym]?.open24h ?? last),
+            high24h: Number.isFinite(high) ? high : (state.tickers[sym]?.high24h ?? last),
+            low24h: Number.isFinite(low) ? low : (state.tickers[sym]?.low24h ?? last),
+            changePct24h: Number.isFinite(open) && open > 0 ? ((last - open) / open) * 100 : (state.tickers[sym]?.changePct24h ?? 0),
+            volCcy24h: Number(row.volCcy24h) || (state.tickers[sym]?.volCcy24h ?? 0),
+            fundingRate: state.funding[sym] || 0,
+            nextFundingTime: Date.now() + 3600_000,
+            marketQuoteAt: Number.isFinite(ts) ? ts : Date.now(),
+            openInterestUsd: 0,
+            longShortRatio: state.longShort[sym] || 1,
+            updatedAt: Date.now()
+          };
+          if (sym === state.symbol) {
+            const arr = state.candles[sym][state.chartTf];
+            if (arr && arr.length > 0) {
+              const bar = arr[arr.length - 1];
+              bar.close = last;
+              if (last > bar.high) bar.high = last;
+              if (last < bar.low) bar.low = last;
+            }
+          }
+          const now = Date.now();
+          if (now - lastWsPaint >= 300) {
+            lastWsPaint = now;
+            renderTopQuotes();
+            if (state.desktopTab === 'workbench' || state.mobileTab === 'kline') drawKline();
+          }
+        } catch {}
+      };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+      ws.onclose = () => {
+        cleanup();
+        setTimeout(connectOkxWs, 3000);
+      };
+    }
+
     // 启动
     syncLevUI();
     renderTfTabs();
     void window.refreshAllAndGenerate(false);
+    connectOkxWs();
     setInterval(async () => {
-      const [btc, eth] = await Promise.all([loadTicker('BTC'), loadTicker('ETH')]);
-      if (btc) state.tickers.BTC = btc;
-      if (eth) state.tickers.ETH = eth;
+      if (!state.wsConnected) {
+        const [btc, eth] = await Promise.all([loadTicker('BTC'), loadTicker('ETH')]);
+        if (btc) state.tickers.BTC = btc;
+        if (eth) state.tickers.ETH = eth;
+      }
       recomputeBundle(true);
       renderTopQuotes(); renderNowStrategy(); renderChampions(); drawKline();
     }, 10_000);
