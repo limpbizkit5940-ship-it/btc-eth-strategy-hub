@@ -344,3 +344,92 @@ test('六池独立读取后台第一名，区别于高杠杆重排；再次生�
     [a.evaluate, b.evaluate] = evals;
   }
 });
+
+test('观望卡片不强行按做多计算点位；建议仓位按真实止损幅度动态调整', () => {
+  const flatCandles = makeSyntheticCandles(160, 52000).map((bar) => ({
+    ...bar,
+    open: 52000,
+    close: 52000,
+    high: 52020,
+    low: 51980
+  }));
+  const neutralMacro: MacroSnapshot = { ...mockMacro, globalScore: -1, globalBias: 'NEUTRAL' };
+  const all = STRATEGIES.map((s) => s.evaluate);
+  try {
+    STRATEGIES.forEach((s) => {
+      s.evaluate = () => ({
+        direction: 'WAIT',
+        confidence: 45,
+        entryPrice: 52000,
+        rawStopLoss: 51000,
+        rawTakeProfit: 54000,
+        reasonCn: '模拟震荡观望'
+      });
+    });
+    const waitCard = buildStrategyCard({
+      symbol: 'BTC',
+      timeframe: '15m',
+      leverage: 10,
+      candles: flatCandles,
+      ticker: mockTicker,
+      macro: neutralMacro
+    });
+    assert.equal(waitCard.direction, 'WAIT');
+    assert.equal(waitCard.entryPrice, 0);
+    assert.equal(waitCard.stopLoss, 0);
+    assert.equal(waitCard.stopLossPct, 0);
+    assert.equal(waitCard.leveragedLossPct, 0);
+    assert.equal(waitCard.liquidationPrice, 0);
+    assert.equal(waitCard.takeProfits.length, 0);
+    assert.equal(waitCard.recommendedPositionPct, 0);
+
+    // 动态仓位：相同 10x 杠杆下，窄波动（窄止损）比宽波动（宽止损）给出更高的建议仓位
+    STRATEGIES.forEach((s) => {
+      s.evaluate = () => ({
+        direction: 'LONG',
+        confidence: 70,
+        entryPrice: 52000,
+        rawStopLoss: 51000,
+        rawTakeProfit: 54000,
+        reasonCn: '模拟做多'
+      });
+    });
+    const narrowCandles = makeSyntheticCandles(160, 52000).map((bar, i) => ({
+      ...bar,
+      open: 52000,
+      close: 52000 + (i % 2 === 0 ? 40 : -40),
+      high: 52120,
+      low: 51880
+    }));
+    const wideCandles = makeSyntheticCandles(160, 52000).map((bar, i) => ({
+      ...bar,
+      open: 52000,
+      close: 52000 + (i % 2 === 0 ? 400 : -400),
+      high: 53600,
+      low: 50400
+    }));
+    const narrowCard = buildStrategyCard({
+      symbol: 'BTC',
+      timeframe: '5m',
+      leverage: 10,
+      candles: narrowCandles,
+      ticker: mockTicker,
+      macro: mockMacro
+    });
+    const wideCard = buildStrategyCard({
+      symbol: 'BTC',
+      timeframe: '1D',
+      leverage: 10,
+      candles: wideCandles,
+      ticker: mockTicker,
+      macro: mockMacro
+    });
+    assert.ok(narrowCard.leveragedLossPct < wideCard.leveragedLossPct);
+    assert.ok(narrowCard.recommendedPositionPct > wideCard.recommendedPositionPct);
+    assert.ok(narrowCard.recommendedPositionPct <= 22 && wideCard.recommendedPositionPct >= 1);
+  } finally {
+    STRATEGIES.forEach((s, i) => {
+      s.evaluate = all[i];
+    });
+  }
+});

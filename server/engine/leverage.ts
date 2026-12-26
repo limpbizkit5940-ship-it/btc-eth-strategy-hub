@@ -143,6 +143,20 @@ function riskAtEntry(entryPrice: number, dirForMath: 'LONG' | 'SHORT', lev: numb
 }
 
 /**
+ * 按真实杠杆后止损幅度动态反推建议单笔仓位上限（控制单笔止损净值回撤）
+ */
+function calcDynamicPositionPct(leveragedLossPct: number, leverage: number, direction: Direction): number {
+  if (direction === 'WAIT' || !Number.isFinite(leveragedLossPct) || leveragedLossPct <= 0) {
+    return 0;
+  }
+  const lev = Math.max(1, Math.min(100, Math.round(leverage)));
+  const riskBudgetPct = lev <= 5 ? 2.5 : lev <= 20 ? 2.0 : lev <= 50 ? 1.2 : lev >= 80 ? 0.35 : 0.6;
+  const maxPosCap = lev <= 5 ? 30 : lev <= 20 ? 22 : lev <= 50 ? 8 : lev >= 80 ? 1 : 2;
+  const raw = (riskBudgetPct / leveragedLossPct) * 100;
+  return Math.max(1, Math.min(maxPosCap, Math.round(raw)));
+}
+
+/**
  * 生成单个周期在指定杠杆下的最终可下单策略卡片
  */
 export function buildStrategyCard(params: {
@@ -170,17 +184,17 @@ export function buildStrategyCard(params: {
       directionBasis: 'unavailable',
       confidence: 0,
       currentPrice,
-      entryPrice: currentPrice,
-      entryZoneLow: currentPrice,
-      entryZoneHigh: currentPrice,
-      stopLoss: currentPrice,
+      entryPrice: 0,
+      entryZoneLow: 0,
+      entryZoneHigh: 0,
+      stopLoss: 0,
       stopLossPct: 0,
       leveragedLossPct: 0,
       takeProfits: [],
-      liquidationPrice: currentPrice,
+      liquidationPrice: 0,
       leverage: lev,
       leverageModeCn: profile.modeCn,
-      recommendedPositionPct: profile.recommendedPositionPct,
+      recommendedPositionPct: 0,
       riskLevel: profile.riskLevel,
       riskWarningCn: profile.riskWarningCn,
       championStrategyId: 'nfi_multi',
@@ -303,8 +317,51 @@ export function buildStrategyCard(params: {
     }
   }
 
+  // 观望卡片不再强行按做多计算进场/止损/止盈/强平价
+  if (finalDir === 'WAIT') {
+    return {
+      symbol,
+      timeframe,
+      timeframeLabel: TIMEFRAME_LABELS[timeframe],
+      direction: 'WAIT',
+      directionBasis,
+      directionCn: '观望',
+      confidence: Math.round(finalConf),
+      currentPrice: roundPrice(currentPrice, symbol),
+      entryPrice: 0,
+      entryZoneLow: 0,
+      entryZoneHigh: 0,
+      stopLoss: 0,
+      stopLossPct: 0,
+      leveragedLossPct: 0,
+      takeProfits: [],
+      liquidationPrice: 0,
+      leverage: lev,
+      leverageModeCn: profile.modeCn,
+      recommendedPositionPct: 0,
+      riskLevel: profile.riskLevel,
+      riskWarningCn: profile.riskWarningCn,
+      championStrategyId: championStrat.id,
+      championStrategyName: championStrat.name,
+      championSourceRepo: championStrat.sourceRepo,
+      championWinRate: championState?.winRate ?? 0,
+      championPnlPct: championState?.totalPnlPct ?? 0,
+      majorCycle: bucket?.majorCycle ?? 1,
+      minorRound: bucket?.minorRound ?? 0,
+      roundsPerMajorCycle: bucket?.roundsPerMajorCycle ?? 10,
+      activeStrategiesCount: bucket?.activeCount ?? STRATEGIES.length,
+      consensus: {
+        long: longVotes,
+        short: shortVotes,
+        wait: waitVotes
+      },
+      reasonCn: finalReason,
+      generatedAt: now
+    };
+  }
+
   // 根据杠杆档位精确计算：进场价、进场挂单区间、止损价、强平价、TP1/TP2/TP3
-  const dirForMath: 'LONG' | 'SHORT' = finalDir === 'SHORT' ? 'SHORT' : 'LONG';
+  const dirForMath: 'LONG' | 'SHORT' = finalDir;
 
   // 高杠杆下把进场价向更优位置微调（鼓励限价挂单减少滑点）
   const pullbackDelta = Math.min(atrVal * profile.entryPullbackAtr, currentPrice * (0.18 / Math.sqrt(lev)));
@@ -325,7 +382,7 @@ export function buildStrategyCard(params: {
     timeframeLabel: TIMEFRAME_LABELS[timeframe],
     direction: finalDir,
     directionBasis,
-    directionCn: finalDir === 'LONG' ? '做多' : finalDir === 'SHORT' ? '做空' : '观望',
+    directionCn: finalDir === 'LONG' ? '做多' : '做空',
     confidence: Math.round(finalConf),
     currentPrice: roundPrice(currentPrice, symbol),
     entryPrice,
@@ -338,7 +395,7 @@ export function buildStrategyCard(params: {
     liquidationPrice,
     leverage: lev,
     leverageModeCn: profile.modeCn,
-    recommendedPositionPct: profile.recommendedPositionPct,
+    recommendedPositionPct: calcDynamicPositionPct(leveragedLossPct, lev, finalDir),
     riskLevel: profile.riskLevel,
     riskWarningCn: profile.riskWarningCn,
     championStrategyId: championStrat.id,

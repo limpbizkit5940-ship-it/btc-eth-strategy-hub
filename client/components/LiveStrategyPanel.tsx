@@ -2,7 +2,6 @@ import React from 'react';
 import { ArrowDownRight, ArrowUpRight, Crown, PauseCircle } from 'lucide-react';
 import type { ArenaChampionStrategy, CurrentPriceStrategy, Direction, SymbolId } from '../../shared/types';
 import { formatPrice } from '../lib/api';
-import { StrategyControlBar } from './StrategyControlBar';
 
 const formatTime = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
@@ -16,16 +15,14 @@ function DirectionBadge({ direction, unavailable }: { direction: Direction; unav
   </span>;
 }
 
-export function LiveStrategyPanel({ symbol, leverage, onLeverageChange, snapshot, champions, championsAt, pending, error, onGenerate }: {
+export function LiveStrategyPanel({ symbol, leverage, snapshot, champions, championsAt, pending, error }: {
   symbol: SymbolId;
   leverage: number;
-  onLeverageChange: (value: number) => void;
   snapshot: CurrentPriceStrategy | null;
   champions: ArenaChampionStrategy[];
   championsAt?: number;
   pending: boolean;
   error: boolean;
-  onGenerate: () => void;
 }) {
   const price = snapshot?.status === 'NO_QUOTE' ? null : (snapshot?.price ?? null);
   const referencePrice = price !== null && Number.isFinite(price) && price > 0 ? price : null;
@@ -33,16 +30,31 @@ export function LiveStrategyPanel({ symbol, leverage, onLeverageChange, snapshot
   return (
     <aside aria-label="当前价格与冠军策略" className="min-w-0 space-y-2.5 rounded-xl border border-slate-800/90 bg-[#111827]/95 p-3 xl:h-full">
       <section aria-label="当下价格策略">
-        <StrategyControlBar
-          title="当下价格策略"
-          hint=""
-          leverage={leverage}
-          onLeverageChange={onLeverageChange}
-          onGenerate={onGenerate}
-          loading={pending}
-          lastGeneratedAt={snapshot?.generatedAt}
-        />
-        {error && <p role="alert" className="mt-2 text-[11px] text-rose-300">这次生成失败，没有新快照。可重试。</p>}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-xs font-extrabold text-white">当下价格策略</h2>
+            <span
+              className={`tabular-nums rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                leverage >= 50
+                  ? 'bg-rose-500/20 text-rose-300'
+                  : leverage >= 20
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-cyan-500/20 text-cyan-300'
+              }`}
+            >
+              {leverage}x
+            </span>
+          </div>
+          <span className="tabular-nums text-[10px] text-slate-400">
+            {pending ? '同步运算中...' : snapshot?.generatedAt ? formatTime.format(snapshot.generatedAt) : ''}
+          </span>
+        </div>
+        {error && <p role="alert" className="mt-2 text-[11px] text-rose-300">这次生成失败，没有新快照。可点左侧「一键生成」重试。</p>}
+        {!snapshot && !error && (
+          <p className="mt-2 text-[11px] text-slate-400">
+            {pending ? '正在按当前杠杆自动计算当下价格策略...' : '暂无当下价格策略快照。'}
+          </p>
+        )}
         {snapshot && (
           <div className="mt-2 space-y-1.5 rounded-lg border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 text-[10px] text-slate-300">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -65,7 +77,7 @@ export function LiveStrategyPanel({ symbol, leverage, onLeverageChange, snapshot
                 ))}
               </dl>
             )}
-            {referencePrice === null ? <p role="status" className="text-amber-200">未取得有效的新鲜报价，无法给出参考进场价。请再点「一键生成」。</p> :
+            {referencePrice === null ? <p role="status" className="text-amber-200">未取得有效的新鲜报价，无法给出参考进场价。请点左侧「一键生成」重试。</p> :
               snapshot.status !== 'READY' ? <p className="text-amber-200">报价已锁定；策略数据不足，不显示止损或止盈。</p> :
               snapshot.directionSource === 'CYCLE_NET' || snapshot.directionSource === 'CLOSED_EMA' ? <p className="text-amber-200"><strong>信号较弱</strong> · {snapshot.reasonCn}</p> :
               <p className="text-slate-400">仅供模拟研究。</p>}

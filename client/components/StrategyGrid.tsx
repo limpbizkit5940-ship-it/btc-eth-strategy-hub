@@ -39,16 +39,26 @@ export const StrategyGrid: React.FC<Props> = ({
   const handleCopy = (e: React.MouseEvent, card: StrategySignalCard) => {
     e.stopPropagation();
     const sym = card.symbol;
-    const tpText = card.takeProfits
-      .map((t) => `${t.label}: ${formatPrice(t.price, sym)} (+${t.leveragedGainPct}%)`)
-      .join(' | ');
-    const text = [
-      `【${sym} ${card.timeframeLabel} · ${card.leverage}x】方向: ${card.directionCn}`,
-      `进场: ${formatPrice(card.entryPrice, sym)} | 止损: ${formatPrice(card.stopLoss, sym)} (-${card.stopLossPct}%)`,
-      `止盈: ${tpText}`,
-      `强平参考: ${formatPrice(card.liquidationPrice, sym)} | 仓位≤${card.recommendedPositionPct}%`,
-      `冠军: ${card.championStrategyName}`
-    ].join('\n');
+    let text: string;
+    if (card.direction === 'WAIT') {
+      text = [
+        `【${sym} ${card.timeframeLabel} · ${card.leverage}x】方向: ${card.directionCn}`,
+        `当前建议观望，暂不开仓（无进场/止损/止盈/强平点位）`,
+        `说明: ${card.reasonCn}`,
+        `冠军: ${card.championStrategyName}`
+      ].join('\n');
+    } else {
+      const tpText = card.takeProfits
+        .map((t) => `${t.label}: ${formatPrice(t.price, sym)} (+${t.leveragedGainPct}% / 现货${t.pct}%)`)
+        .join(' | ');
+      text = [
+        `【${sym} ${card.timeframeLabel} · ${card.leverage}x】方向: ${card.directionCn}`,
+        `进场: ${formatPrice(card.entryPrice, sym)} | 止损: ${formatPrice(card.stopLoss, sym)} (-${card.leveragedLossPct}% / 现货${card.stopLossPct}%)`,
+        `止盈: ${tpText}`,
+        `强平参考: ${formatPrice(card.liquidationPrice, sym)} | 仓位≤${card.recommendedPositionPct}%`,
+        `冠军: ${card.championStrategyName}`
+      ].join('\n');
+    }
 
     void navigator.clipboard.writeText(text);
     setCopiedTf(card.timeframe);
@@ -77,6 +87,7 @@ export const StrategyGrid: React.FC<Props> = ({
           cards.map((card) => {
             const isLong = card.direction === 'LONG';
             const isShort = card.direction === 'SHORT';
+            const isWait = card.direction === 'WAIT';
             const isSelected = card.timeframe === selectedTimeframe;
             const sym = card.symbol;
 
@@ -122,7 +133,7 @@ export const StrategyGrid: React.FC<Props> = ({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className="tabular-nums text-[10px] text-slate-400">{card.confidence}%</span>
+                    <span className="tabular-nums text-[10px] text-slate-400">置信度 {card.confidence}%</span>
                     <button
                       type="button"
                       onClick={(e) => handleCopy(e, card)}
@@ -138,44 +149,67 @@ export const StrategyGrid: React.FC<Props> = ({
                   </div>
                 </div>
 
-                {/* 第二行：进场 / 止损 / 止盈1 / 止盈2（超清晰四列等宽数字） */}
-                <div className="mt-1.5 grid grid-cols-4 gap-1 text-[10px]">
-                  <div className="rounded bg-slate-950/70 px-1.5 py-1">
-                    <div className="text-[9px] text-slate-500">进场</div>
-                    <div className="tabular-nums font-bold text-white">{formatPrice(card.entryPrice, sym)}</div>
+                {isWait ? (
+                  <div className="mt-1.5 rounded bg-slate-950/60 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200/90">
+                    暂不开仓（无进场/止损/止盈/强平价）：{card.reasonCn}
                   </div>
-                  <div className="rounded bg-rose-500/[0.08] px-1.5 py-1">
-                    <div className="text-[9px] text-rose-300/80">止损 -{card.stopLossPct}%</div>
-                    <div className="tabular-nums font-bold text-rose-400">{formatPrice(card.stopLoss, sym)}</div>
-                  </div>
-                  <div className="rounded bg-emerald-500/[0.08] px-1.5 py-1">
-                    <div className="text-[9px] text-emerald-300/80">
-                      盈1 +{card.takeProfits[0]?.leveragedGainPct ?? 0}%
+                ) : (
+                  <>
+                    {/* 第二行：进场 / 止损 / 止盈1 / 止盈2（统一为杠杆后盈亏%，小字标现货波动%） */}
+                    <div className="mt-1.5 grid grid-cols-4 gap-1 text-[10px]">
+                      <div className="rounded bg-slate-950/70 px-1.5 py-1">
+                        <div className="text-[9px] text-slate-500">进场</div>
+                        <div className="tabular-nums font-bold text-white">{formatPrice(card.entryPrice, sym)}</div>
+                      </div>
+                      <div className="rounded bg-rose-500/[0.08] px-1.5 py-1">
+                        <div className="text-[9px] leading-tight text-rose-300/85">
+                          止损 -{card.leveragedLossPct}%
+                          <span className="block text-[8px] font-normal text-rose-300/55">
+                            (现货{card.stopLossPct}%)
+                          </span>
+                        </div>
+                        <div className="tabular-nums font-bold text-rose-400">{formatPrice(card.stopLoss, sym)}</div>
+                      </div>
+                      <div className="rounded bg-emerald-500/[0.08] px-1.5 py-1">
+                        <div className="text-[9px] leading-tight text-emerald-300/85">
+                          盈1 +{card.takeProfits[0]?.leveragedGainPct ?? 0}%
+                          {card.takeProfits[0] && (
+                            <span className="block text-[8px] font-normal text-emerald-300/55">
+                              (现货{card.takeProfits[0].pct}%)
+                            </span>
+                          )}
+                        </div>
+                        <div className="tabular-nums font-bold text-emerald-300">
+                          {card.takeProfits[0] ? formatPrice(card.takeProfits[0].price, sym) : '--'}
+                        </div>
+                      </div>
+                      <div className="rounded bg-emerald-500/[0.05] px-1.5 py-1">
+                        <div className="text-[9px] leading-tight text-emerald-300/75">
+                          盈2 +{card.takeProfits[1]?.leveragedGainPct ?? 0}%
+                          {card.takeProfits[1] && (
+                            <span className="block text-[8px] font-normal text-emerald-300/50">
+                              (现货{card.takeProfits[1].pct}%)
+                            </span>
+                          )}
+                        </div>
+                        <div className="tabular-nums font-bold text-emerald-400">
+                          {card.takeProfits[1] ? formatPrice(card.takeProfits[1].price, sym) : '--'}
+                        </div>
+                      </div>
                     </div>
-                    <div className="tabular-nums font-bold text-emerald-300">
-                      {card.takeProfits[0] ? formatPrice(card.takeProfits[0].price, sym) : '--'}
-                    </div>
-                  </div>
-                  <div className="rounded bg-emerald-500/[0.05] px-1.5 py-1">
-                    <div className="text-[9px] text-emerald-300/70">
-                      盈2 +{card.takeProfits[1]?.leveragedGainPct ?? 0}%
-                    </div>
-                    <div className="tabular-nums font-bold text-emerald-400">
-                      {card.takeProfits[1] ? formatPrice(card.takeProfits[1].price, sym) : '--'}
-                    </div>
-                  </div>
-                </div>
 
-                {/* 第三行：极简风控小字 */}
-                <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-                  <span className="tabular-nums">
-                    强平 <strong className="text-slate-300">{formatPrice(card.liquidationPrice, sym)}</strong> · 仓位≤
-                    <strong className="text-cyan-300">{card.recommendedPositionPct}%</strong>
-                  </span>
-                  <span className="tabular-nums text-slate-500">
-                    盈3 {card.takeProfits[2] ? formatPrice(card.takeProfits[2].price, sym) : '--'}
-                  </span>
-                </div>
+                    {/* 第三行：极简风控小字 */}
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                      <span className="tabular-nums">
+                        强平 <strong className="text-slate-300">{formatPrice(card.liquidationPrice, sym)}</strong> · 仓位≤
+                        <strong className="text-cyan-300">{card.recommendedPositionPct}%</strong>
+                      </span>
+                      <span className="tabular-nums text-slate-500">
+                        盈3 {card.takeProfits[2] ? formatPrice(card.takeProfits[2].price, sym) : '--'}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             );
           })

@@ -38,7 +38,6 @@ export default function App() {
   const [bundle, setBundle] = useState<GeneratedBundle | null>(null);
   const [tournament, setTournament] = useState<TournamentOverview | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [manualBundle, setManualBundle] = useState<GeneratedBundle | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
   const latestGeneration = useRef(0);
 
@@ -47,18 +46,16 @@ export default function App() {
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   const handleGenerate = useCallback(
-    async (sym = selectedSymbol, lev = leverage, capture = false) => {
+    async (sym = selectedSymbol, lev = leverage) => {
       const id = ++latestGeneration.current;
       setGenerating(true);
       setSnapshotError(false);
-      if (capture) setManualBundle(null);
       try {
         const res = await generateStrategies(sym, lev);
         if (latestGeneration.current !== id) return;
         setBundle(res);
-        if (capture) setManualBundle(res);
       } catch {
-        if (latestGeneration.current === id && capture) setSnapshotError(true);
+        if (latestGeneration.current === id) setSnapshotError(true);
       } finally {
         if (latestGeneration.current === id) setGenerating(false);
       }
@@ -194,19 +191,16 @@ export default function App() {
 
   const activeBundle = bundle?.symbol === selectedSymbol && bundle.leverage === leverage ? bundle : null;
   const activeCard = activeBundle?.cards.find((c) => c.timeframe === chartTimeframe) ?? null;
-  const capture = () => void handleGenerate(selectedSymbol, leverage, true);
-  const captured = manualBundle?.symbol === selectedSymbol ? manualBundle : null;
+  const capture = () => void handleGenerate(selectedSymbol, leverage);
   const livePanel = (
     <LiveStrategyPanel
       symbol={selectedSymbol}
       leverage={leverage}
-      onLeverageChange={setLeverage}
-      snapshot={captured?.currentPriceStrategy ?? null}
-      champions={captured?.arenaChampions ?? activeBundle?.arenaChampions ?? []}
-      championsAt={captured?.generatedAt}
+      snapshot={activeBundle?.currentPriceStrategy ?? null}
+      champions={activeBundle?.arenaChampions ?? []}
+      championsAt={activeBundle?.generatedAt}
       pending={generating}
       error={snapshotError}
-      onGenerate={capture}
     />
   );
   const curTech = dashboard.technicals[selectedSymbol];

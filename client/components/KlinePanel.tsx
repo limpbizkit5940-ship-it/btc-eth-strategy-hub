@@ -204,30 +204,77 @@ export const KlinePanel: React.FC<Props> = ({
       drawLine(ema7, '#f59e0b');
       drawLine(ema25, '#38bdf8');
 
-      // 若叠加当前周期的策略进场/止损/止盈1参考线
+      // 若叠加当前周期的策略进场/止损/止盈1参考线（带半透明深色底框与防重叠错位）
       if (overlay) {
-        const drawRefLine = (price: number, color: string, label: string) => {
-          if (price < minP || price > maxP) return;
-          const y = yOf(price);
+        const refItems: Array<{ price: number; color: string; label: string }> = [
+          { price: overlay.entryPrice, color: '#38bdf8', label: `进场 ${formatPrice(overlay.entryPrice, symbol)}` },
+          { price: overlay.stopLoss, color: '#f43f5e', label: `止损 ${formatPrice(overlay.stopLoss, symbol)}` }
+        ];
+        if (overlay.takeProfits[0]) {
+          refItems.push({
+            price: overlay.takeProfits[0].price,
+            color: '#10b981',
+            label: `止盈1 ${formatPrice(overlay.takeProfits[0].price, symbol)}`
+          });
+        }
+
+        const visibleRefs = refItems
+          .filter((item) => item.price >= minP && item.price <= maxP)
+          .map((item) => ({ ...item, y: yOf(item.price), labelY: yOf(item.price) }));
+
+        for (const item of visibleRefs) {
           ctx.save();
           ctx.setLineDash([4, 3]);
-          ctx.strokeStyle = color;
+          ctx.strokeStyle = item.color;
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(padLeft, y);
-          ctx.lineTo(width - padRight, y);
+          ctx.moveTo(padLeft, item.y);
+          ctx.lineTo(width - padRight, item.y);
           ctx.stroke();
           ctx.restore();
+        }
 
-          ctx.fillStyle = color;
-          ctx.font = 'bold 10px sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(label, padLeft + 4, y - 3);
-        };
-        drawRefLine(overlay.entryPrice, '#38bdf8', `进场 ${formatPrice(overlay.entryPrice, symbol)}`);
-        drawRefLine(overlay.stopLoss, '#f43f5e', `止损 ${formatPrice(overlay.stopLoss, symbol)}`);
-        if (overlay.takeProfits[0]) {
-          drawRefLine(overlay.takeProfits[0].price, '#10b981', `止盈1 ${formatPrice(overlay.takeProfits[0].price, symbol)}`);
+        // 防纵向重叠：按 y 排序并保持至少 18px 间距，同时限制在价格绘图区内
+        visibleRefs.sort((a, b) => a.labelY - b.labelY);
+        const minGap = 18;
+        const minLabelY = padTop + 10;
+        const maxLabelY = padTop + priceHeight - 10;
+        for (let i = 0; i < visibleRefs.length; i++) {
+          if (visibleRefs[i].labelY < minLabelY) visibleRefs[i].labelY = minLabelY;
+          if (i > 0 && visibleRefs[i].labelY - visibleRefs[i - 1].labelY < minGap) {
+            visibleRefs[i].labelY = visibleRefs[i - 1].labelY + minGap;
+          }
+        }
+        for (let i = visibleRefs.length - 1; i >= 0; i--) {
+          if (visibleRefs[i].labelY > maxLabelY) visibleRefs[i].labelY = maxLabelY;
+          if (i < visibleRefs.length - 1 && visibleRefs[i + 1].labelY - visibleRefs[i].labelY < minGap) {
+            visibleRefs[i].labelY = Math.max(minLabelY, visibleRefs[i + 1].labelY - minGap);
+          }
+        }
+
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'left';
+        const pillH = 16;
+        const pillPadX = 6;
+        for (const item of visibleRefs) {
+          const textW = ctx.measureText(item.label).width;
+          const boxW = textW + pillPadX * 2;
+          const boxX = padLeft + 4;
+          const boxY = item.labelY - pillH / 2;
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.88)';
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(boxX, boxY, boxW, pillH, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = item.color;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.label, boxX + pillPadX, item.labelY + 0.5);
+          ctx.restore();
         }
       }
 
