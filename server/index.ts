@@ -6,7 +6,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { DashboardSnapshot, SymbolId, TIMEFRAMES, Timeframe } from '../shared/types.js';
 import { computeTechnicalSummary } from './engine/indicators.js';
-import { generateAllTimeframeBundle } from './engine/leverage.js';
+import { buildArenaChampionStrategy, generateAllTimeframeBundle } from './engine/leverage.js';
 import { TournamentEngine } from './engine/tournament.js';
 import { MacroFeedService } from './feeds/macro.js';
 import { OkxFeedService } from './feeds/okx.js';
@@ -115,6 +115,31 @@ app.post('/api/strategies/generate', (req, res) => {
   res.json(bundle);
 });
 
+// 2b. 自动同步各周期最新赛马场冠军策略（供前端静默刷新自动换榜首）
+app.get('/api/strategies/champions', (req, res) => {
+  const symbol = parseSymbol(req.query.symbol);
+  const leverage = Math.max(1, Math.min(100, Math.round(Number(req.query.leverage || 10))));
+  const ticker = okx.getTicker(symbol);
+  const macroSnap = macro.getSnapshot();
+  const bucketsByTf = tournament.getBucketsBySymbol(symbol);
+  const now = Date.now();
+
+  const arenaChampions = TIMEFRAMES.map((timeframe) =>
+    buildArenaChampionStrategy({
+      symbol,
+      timeframe,
+      candles: okx.getCandles(symbol, timeframe),
+      ticker,
+      macro: macroSnap,
+      bucket: bucketsByTf[timeframe],
+      now,
+      leverage
+    })
+  );
+
+  res.json({ symbol, leverage, generatedAt: now, arenaChampions });
+});
+
 // 3. 后台赛马与 10 轮累计末位淘汰完整数据
 app.get('/api/tournament', (_req, res) => {
   res.json(tournament.getOverview());
@@ -126,6 +151,7 @@ app.post('/api/tournament/advance-round', (req, res) => {
   const tf = parseTimeframe(req.body?.timeframe);
   const price = okx.getTicker(symbol).last;
   const view = tournament.forceAdvanceMinorRound(symbol, tf, price);
+  broadcast({ type: 'champions_updated', data: { symbol, timeframe: tf, at: Date.now() } });
   res.json({ ok: Boolean(view), bucket: view });
 });
 
@@ -139,6 +165,7 @@ app.post('/api/tournament/reset', (_req, res) => {
       tournament.warmupFromHistoricalCandles(sym, tf, okx.getCandles(sym, tf), ticker, macroSnap);
     }
   }
+  broadcast({ type: 'champions_updated', data: { at: Date.now() } });
   res.json({ ok: true, overview: tournament.getOverview() });
 });
 

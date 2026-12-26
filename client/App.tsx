@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CandlestickChart, Check, Copy, Globe, Loader2, Power, Trophy, X, Zap } from 'lucide-react';
 import {
+  ArenaChampionsResponse,
   Candle,
   DashboardSnapshot,
   GeneratedBundle,
@@ -17,6 +18,7 @@ import { LiveStrategyPanel } from './components/LiveStrategyPanel';
 import { StrategyGrid } from './components/StrategyGrid';
 import {
   advanceMinorRound,
+  fetchArenaChampions,
   fetchCandles,
   fetchDashboard,
   fetchTournament,
@@ -36,14 +38,56 @@ export default function App() {
   const [dashboard, setDashboard] = useState<DashboardSnapshot | null>(null);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [bundle, setBundle] = useState<GeneratedBundle | null>(null);
+  const [liveChampions, setLiveChampions] = useState<ArenaChampionsResponse | null>(null);
+  const [swappedTimeframes, setSwappedTimeframes] = useState<string[]>([]);
   const [tournament, setTournament] = useState<TournamentOverview | null>(null);
   const [generating, setGenerating] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
   const latestGeneration = useRef(0);
+  const latestChampionsReq = useRef(0);
+  const prevChampionIdsRef = useRef<{ symbol: SymbolId; map: Partial<Record<Timeframe, string | null>> }>({
+    symbol: 'BTC',
+    map: {}
+  });
+  const swapClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [championSignal, setChampionSignal] = useState(0);
 
   const [tunnelModalOpen, setTunnelModalOpen] = useState(false);
   const [tunnelLoading, setTunnelLoading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+
+  const applyChampionsUpdate = useCallback((next: ArenaChampionsResponse) => {
+    setLiveChampions(next);
+    const prev = prevChampionIdsRef.current;
+    const nextMap: Partial<Record<Timeframe, string | null>> = {};
+    const changed: string[] = [];
+    for (const row of next.arenaChampions) {
+      nextMap[row.timeframe] = row.strategyId;
+      if (prev.symbol === next.symbol && row.timeframe in prev.map && prev.map[row.timeframe] !== row.strategyId) {
+        changed.push(row.timeframe);
+      }
+    }
+    prevChampionIdsRef.current = { symbol: next.symbol, map: nextMap };
+    if (changed.length > 0) {
+      setSwappedTimeframes(changed);
+      if (swapClearTimer.current) clearTimeout(swapClearTimer.current);
+      swapClearTimer.current = setTimeout(() => setSwappedTimeframes([]), 5000);
+    }
+  }, []);
+
+  const refreshChampions = useCallback(
+    async (sym = selectedSymbol, lev = leverage) => {
+      const id = ++latestChampionsReq.current;
+      try {
+        const res = await fetchArenaChampions(sym, lev);
+        if (latestChampionsReq.current !== id) return;
+        applyChampionsUpdate(res);
+      } catch {
+        // 静默重试，不影响当前界面展示
+      }
+    },
+    [selectedSymbol, leverage, applyChampionsUpdate]
+  );
 
   const handleGenerate = useCallback(
     async (sym = selectedSymbol, lev = leverage) => {
@@ -54,13 +98,21 @@ export default function App() {
         const res = await generateStrategies(sym, lev);
         if (latestGeneration.current !== id) return;
         setBundle(res);
+        if (res.arenaChampions) {
+          applyChampionsUpdate({
+            symbol: res.symbol,
+            leverage: res.leverage,
+            generatedAt: res.generatedAt,
+            arenaChampions: res.arenaChampions
+          });
+        }
       } catch {
         if (latestGeneration.current === id) setSnapshotError(true);
       } finally {
         if (latestGeneration.current === id) setGenerating(false);
       }
     },
-    [selectedSymbol, leverage]
+    [selectedSymbol, leverage, applyChampionsUpdate]
   );
 
   // 初始化仪表盘 + WebSocket 实时推送
@@ -83,6 +135,8 @@ export default function App() {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'dashboard' && msg.data) {
             setDashboard(msg.data as DashboardSnapshot);
+          } else if (msg.type === 'champions_updated') {
+            setChampionSignal((n) => n + 1);
           } else if (msg.type === 'tickers' && msg.data) {
             setDashboard((prev) =>
               prev
@@ -147,6 +201,25 @@ export default function App() {
     void handleGenerate(selectedSymbol, leverage);
   }, [selectedSymbol, leverage, handleGenerate]);
 
+  // 自动静默同步各周期赛马场最新冠军（每 15s + 收到赛马更新事件立即拉取）
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void refreshChampions(selectedSymbol, leverage);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [selectedSymbol, leverage, refreshChampions]);
+
+  useEffect(() => {
+    if (championSignal === 0) return;
+    void refreshChampions(selectedSymbol, leverage);
+  }, [championSignal, selectedSymbol, leverage, refreshChampions]);
+
+  useEffect(() => {
+    return () => {
+      if (swapClearTimer.current) clearTimeout(swapClearTimer.current);
+    };
+  }, []);
+
   // 切换到“后台赛马场”时拉取完整赛马战况
   useEffect(() => {
     if (activeTab !== 'arena' && mobileTab !== 'arena') return;
@@ -191,14 +264,19 @@ export default function App() {
 
   const activeBundle = bundle?.symbol === selectedSymbol && bundle.leverage === leverage ? bundle : null;
   const activeCard = activeBundle?.cards.find((c) => c.timeframe === chartTimeframe) ?? null;
+  const activeChampions =
+    liveChampions?.symbol === selectedSymbol && liveChampions.leverage === leverage ? liveChampions : null;
   const capture = () => void handleGenerate(selectedSymbol, leverage);
   const livePanel = (
     <LiveStrategyPanel
       symbol={selectedSymbol}
       leverage={leverage}
+      onLeverageChange={setLeverage}
+      onGenerate={capture}
       snapshot={activeBundle?.currentPriceStrategy ?? null}
-      champions={activeBundle?.arenaChampions ?? []}
-      championsAt={activeBundle?.generatedAt}
+      champions={activeChampions?.arenaChampions ?? activeBundle?.arenaChampions ?? []}
+      championsAt={activeChampions?.generatedAt ?? activeBundle?.generatedAt}
+      swappedTimeframes={swappedTimeframes}
       pending={generating}
       error={snapshotError}
     />

@@ -193,6 +193,13 @@ export interface GeneratedBundle {
   generatedAt: number;
 }
 
+export interface ArenaChampionsResponse {
+  symbol: SymbolId;
+  leverage: number;
+  generatedAt: number;
+  arenaChampions: ArenaChampionStrategy[];
+}
+
 export interface SimPosition {
   side: 'LONG' | 'SHORT';
   entryPrice: number;

@@ -1,4 +1,5 @@
 import {
+  ArenaChampionsResponse,
   Candle,
   DashboardSnapshot,
   GeneratedBundle,
@@ -30,6 +31,12 @@ export async function generateStrategies(symbol: SymbolId, leverage: number): Pr
     body: JSON.stringify({ symbol, leverage })
   });
   if (!res.ok) throw new Error('生成策略失败');
+  return res.json();
+}
+
+export async function fetchArenaChampions(symbol: SymbolId, leverage: number): Promise<ArenaChampionsResponse> {
+  const res = await fetch(`/api/strategies/champions?symbol=${symbol}&leverage=${Math.round(leverage)}`);
+  if (!res.ok) throw new Error('拉取最新冠军策略失败');
   return res.json();
 }
 
